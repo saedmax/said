@@ -10,6 +10,42 @@ from pad_logic import (
 )
 
 
+def test_pad_stick_inside_deadzone_is_centred():
+    from pad_logic import PadSettings, filter_pad_sticks
+    drifting = real_pad_report(b1=100, b2=120)        # left stick ~22% off centre
+    out = filter_pad_sticks(drifting, PadSettings(left_deadzone=0.3))
+    assert (out[1], out[2]) == (128, 128)
+    assert out[16:22] == drifting[16:22]               # gyro untouched
+
+
+def test_pad_stick_outside_deadzone_still_reaches_full():
+    from pad_logic import PadSettings, filter_pad_sticks
+    out = filter_pad_sticks(real_pad_report(b1=0), PadSettings(left_deadzone=0.3))
+    assert out[1] == 0
+    half = filter_pad_sticks(real_pad_report(b1=255 - 32), PadSettings(left_deadzone=0.3))
+    assert 128 < half[1] < 255 - 32                    # rescaled, not a jump
+
+
+def test_pad_stick_can_be_switched_off():
+    from pad_logic import PadSettings, filter_pad_sticks
+    out = filter_pad_sticks(real_pad_report(b1=0, b3=255), PadSettings(use_left_stick=False))
+    assert out[1] == 128 and out[3] == 255             # left off, right still works
+
+
+def test_pad_filter_leaves_missing_pad_alone():
+    from pad_logic import PadSettings, filter_pad_sticks
+    assert filter_pad_sticks(None, PadSettings()) is None
+
+
+def test_parse_pad_settings():
+    from pad_logic import PadSettings, parse_pad_settings
+    assert parse_pad_settings({}) == PadSettings()
+    assert parse_pad_settings({"pad": {"left_deadzone": 0.4}}).left_deadzone == 0.4
+    for bad in ({"pad": {"left_deadzone": 1.0}}, {"pad": {"speed": 1}}, {"pad": []}):
+        with pytest.raises(ValueError):
+            parse_pad_settings(bad)
+
+
 def test_decode_report_for_the_web_page():
     from pad_logic import decode_report
     state = decode_report(pack_report({"A", "LB", "GUIDE", "RT", "DPAD_LEFT", "LEFT_UP"}, (1.0, 0)))

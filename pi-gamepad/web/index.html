@@ -39,6 +39,12 @@
   #msg { font-size:13px; } #msg.ok { color:var(--on); } #msg.bad { color:var(--bad); }
   .keys { max-height:360px; overflow:auto; border:1px solid var(--line); border-radius:8px; padding:4px; }
   .hint { color:var(--dim); font-size:12px; margin-top:6px; }
+  .padbox { border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
+  .padrow { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:6px; }
+  .switch { display:flex; gap:8px; align-items:center; cursor:pointer; }
+  .switch input { width:18px; height:18px; accent-color:var(--accent); }
+  .raw { font:12px ui-monospace, Consolas, monospace; color:var(--dim); direction:ltr; }
+  .raw.drift { color:var(--bad); }
 </style>
 </head>
 <body>
@@ -100,6 +106,23 @@
   <div class="row"><label>تجاوز المنطقة الميتة (deadzone) <output id="o-deadzone"></output></label>
     <input type="range" id="deadzone" min="0" max="0.5" step="0.01"></div>
 
+  <h2 style="margin-top:18px">عصي يد PS5</h2>
+  <div class="padbox">
+    <div class="padrow">
+      <label class="switch"><input type="checkbox" id="use_left_stick"> استخدم العصا اليسرى</label>
+      <span class="raw" id="raw-left">—</span>
+    </div>
+    <div class="row"><label>المنطقة الميتة لليسرى <output id="o-left_deadzone"></output></label>
+      <input type="range" id="left_deadzone" min="0" max="0.6" step="0.01"></div>
+    <div class="padrow">
+      <label class="switch"><input type="checkbox" id="use_right_stick"> استخدم العصا اليمنى</label>
+      <span class="raw" id="raw-right">—</span>
+    </div>
+    <div class="row"><label>المنطقة الميتة لليمنى <output id="o-right_deadzone"></output></label>
+      <input type="range" id="right_deadzone" min="0" max="0.6" step="0.01"></div>
+    <div class="hint">الرقم جنب كل عصا = كم مايلة الحين قبل التصحيح. خل يدك على الطاولة: إذا الرقم أكبر من المنطقة الميتة، العصا تمشي لحالها. ارفع المنطقة الميتة فوقه، أو اطفِ العصا.</div>
+  </div>
+
   <h2 style="margin-top:18px">الأزرار</h2>
   <div class="keys"><table><tbody id="keys"></tbody></table></div>
   <datalist id="keynames"></datalist>
@@ -116,6 +139,8 @@
 <script>
 const $ = (id) => document.getElementById(id);
 const MOUSE = ["sensitivity", "full_speed", "smoothing", "deadzone"];
+const PAD_SLIDERS = ["left_deadzone", "right_deadzone"];
+const PAD_SWITCHES = ["use_left_stick", "use_right_stick"];
 const COMMON_KEYS = ["KEY_W","KEY_A","KEY_S","KEY_D","KEY_SPACE","KEY_LEFTCTRL","KEY_LEFTSHIFT","KEY_LEFTALT",
   "KEY_TAB","KEY_ESC","KEY_ENTER","KEY_Q","KEY_E","KEY_R","KEY_F","KEY_C","KEY_V","KEY_G","KEY_X","KEY_Z",
   "KEY_1","KEY_2","KEY_3","KEY_4","KEY_UP","KEY_DOWN","KEY_LEFT","KEY_RIGHT","KEY_HOME","KEY_F12",
@@ -141,6 +166,7 @@ function drawState(s) {
   pill($("st-pad"), s.pad_connected ? "يد PS5 متصلة" : "بدون يد PS5", s.pad_connected ? "ok" : "");
   pill($("st-pause"), s.paused ? "الكيبورد موقّف (F12)" : "الكيبورد شغال", s.paused ? "warn" : "ok");
   $("devices").textContent = "الأجهزة: " + (s.devices.join(" · ") || "ولا جهاز");
+  drawRaw(s.pad_raw);
   const r = s.report; if (!r) return;
   BUTTONS.forEach(b => $("b-" + b).classList.toggle("on", r.buttons.includes(b)));
   Object.entries(HAT).forEach(([dir, vals]) => $("h-" + dir).classList.toggle("on", vals.includes(r.hat)));
@@ -151,6 +177,18 @@ function drawState(s) {
   $("r2bar").setAttribute("width", r.r2 / 255 * 120); $("r2bar").setAttribute("x", 360);
   $("n-l").textContent = `L: ${r.lx},${r.ly}`; $("n-r").textContent = `R: ${r.rx},${r.ry}`;
   $("n-t").textContent = `L2 ${r.l2} · R2 ${r.r2}`;
+}
+
+function tilt(x, y) { return Math.hypot((x - 128) / 127.5, (y - 128) / 127.5); }
+
+function drawRaw(p) {
+  [["left", p && tilt(p.lx, p.ly)], ["right", p && tilt(p.rx, p.ry)]].forEach(([side, t]) => {
+    const el = $("raw-" + side);
+    if (t == null || t === undefined || !p) { el.textContent = "اليد مو متصلة"; el.classList.remove("drift"); return; }
+    const dz = parseFloat($(side + "_deadzone").value);
+    el.textContent = `مايلة ${Math.round(t * 100)}%`;
+    el.classList.toggle("drift", $("use_" + side + "_stick").checked && t > dz);
+  });
 }
 
 async function pollState() {
@@ -185,6 +223,9 @@ function keyRow(key = "", action = "A") {
 
 function showConfig(cfg) {
   MOUSE.forEach(k => { $(k).value = cfg.mouse?.[k] ?? $(k).value; $("o-" + k).textContent = $(k).value; });
+  const pad = cfg.pad || {};
+  PAD_SLIDERS.forEach(k => { $(k).value = pad[k] ?? 0.1; $("o-" + k).textContent = Math.round($(k).value * 100) + "%"; });
+  PAD_SWITCHES.forEach(k => { $(k).checked = pad[k] ?? true; });
   const body = $("keys"); body.replaceChildren();
   Object.entries(cfg.keys).forEach(([k, a]) => body.append(keyRow(k, a)));
 }
@@ -196,7 +237,10 @@ function collect() {
     if (k) keys[k] = tr.querySelector("select").value;
   }
   const mouse = {}; MOUSE.forEach(k => mouse[k] = parseFloat($(k).value));
-  return { keys, mouse };
+  const pad = {};
+  PAD_SLIDERS.forEach(k => pad[k] = parseFloat($(k).value));
+  PAD_SWITCHES.forEach(k => pad[k] = $(k).checked);
+  return { keys, mouse, pad };
 }
 
 function message(text, ok) { $("msg").textContent = text; $("msg").className = ok ? "ok" : "bad"; }
@@ -219,6 +263,11 @@ MOUSE.forEach(k => $(k).addEventListener("input", () => {
   $("o-" + k).textContent = $(k).value;
   clearTimeout(liveTimer); liveTimer = setTimeout(save, 250);   // sliders apply live
 }));
+PAD_SLIDERS.forEach(k => $(k).addEventListener("input", () => {
+  $("o-" + k).textContent = Math.round($(k).value * 100) + "%";
+  clearTimeout(liveTimer); liveTimer = setTimeout(save, 250);
+}));
+PAD_SWITCHES.forEach(k => $(k).addEventListener("change", save));
 $("add").onclick = () => $("keys").append(keyRow());
 $("save").onclick = save;
 $("reload").onclick = () => { showConfig(saved); message("", true); };

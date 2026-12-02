@@ -4,27 +4,22 @@
     "KEY_S": "LEFT_DOWN",
     "KEY_A": "LEFT_LEFT",
     "KEY_D": "LEFT_RIGHT",
-
     "KEY_SPACE": "A",
     "KEY_LEFTCTRL": "B",
     "KEY_C": "B",
     "KEY_R": "X",
     "KEY_E": "Y",
-
     "KEY_Q": "LB",
     "KEY_F": "RB",
     "BTN_RIGHT": "LT",
     "BTN_LEFT": "RT",
-
     "KEY_LEFTSHIFT": "LS",
     "KEY_V": "RS",
     "BTN_MIDDLE": "RS",
-
     "KEY_TAB": "BACK",
     "KEY_ESC": "START",
     "KEY_ENTER": "START",
     "KEY_HOME": "GUIDE",
-
     "KEY_UP": "DPAD_UP",
     "KEY_DOWN": "DPAD_DOWN",
     "KEY_LEFT": "DPAD_LEFT",
@@ -33,7 +28,6 @@
     "KEY_2": "DPAD_RIGHT",
     "KEY_3": "DPAD_DOWN",
     "KEY_4": "DPAD_LEFT",
-
     "KEY_F12": "PAUSE"
   },
   "mouse": {
@@ -41,5 +35,11 @@
     "full_speed": 2500.0,
     "smoothing": 0.5,
     "deadzone": 0.15
+  },
+  "pad": {
+    "left_deadzone": 0.1,
+    "right_deadzone": 0.1,
+    "use_left_stick": true,
+    "use_right_stick": true
   }
 }

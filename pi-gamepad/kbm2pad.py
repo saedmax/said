@@ -12,14 +12,16 @@ import os
 import selectors
 import sys
 import time
+from collections import namedtuple
 from pathlib import Path
 
 import evdev
 from evdev import ecodes
 
 from pad_logic import (
-    GET_REPORT_STRUCT, NEUTRAL_REPORT, decode_report, merge_reports, mouse_step,
-    pack_get_report, pack_report, parse_config, parse_feature_reports, parse_rumble,
+    GET_REPORT_STRUCT, NEUTRAL_REPORT, decode_report, filter_pad_sticks, merge_reports,
+    mouse_step, pack_get_report, pack_report, parse_config, parse_feature_reports,
+    parse_pad_settings, parse_rumble,
 )
 from pad_source import PadSource, find_hidraw
 from webui import start_web_ui
@@ -34,10 +36,11 @@ RESCAN_SECONDS = 2.0          # look for newly plugged devices
 KEEPALIVE_SECONDS = 0.1       # resend an unchanged state so the PC sees a live pad
 HOST_OUTPUT_MAX = 64          # rumble/LED reports from the PC; read and dropped
 LOG = logging.getLogger("kbm2pad")
+Settings = namedtuple("Settings", "keymap mouse pad")
 
 
 def keymap_from_config(raw):
-    """Validated config dict -> ({evdev code: action}, MouseSettings). Raises ValueError."""
+    """Validated config dict -> Settings. Raises ValueError."""
     keymap_by_name, mouse = parse_config(raw)
     keymap = {}
     for name, action in keymap_by_name.items():
@@ -45,7 +48,7 @@ def keymap_from_config(raw):
         if not isinstance(code, int):
             raise ValueError(f"unknown key name '{name}'")
         keymap[code] = action
-    return keymap, mouse
+    return Settings(keymap, mouse, parse_pad_settings(raw))
 
 
 def load_keymap(path):
@@ -89,9 +92,8 @@ def is_input_we_want(device):
 
 
 class Bridge:
-    def __init__(self, keymap, mouse_settings, hid_fd):
-        self.keymap = keymap
-        self.mouse_settings = mouse_settings
+    def __init__(self, settings, hid_fd):
+        self.keymap, self.mouse_settings, self.pad_settings = settings
         self.hid_fd = hid_fd
         self.selector = selectors.DefaultSelector()
         self.devices = {}
@@ -108,14 +110,14 @@ class Bridge:
         self.pending_settings = None   # set by the web page thread, applied in run()
         self.selector.register(hid_fd, selectors.EVENT_READ)
 
-    def request_settings(self, keymap, mouse_settings):
-        self.pending_settings = (keymap, mouse_settings)
+    def request_settings(self, settings):
+        self.pending_settings = settings
 
     def apply_pending_settings(self):
         pending, self.pending_settings = self.pending_settings, None
         if pending is None:
             return
-        self.keymap, self.mouse_settings = pending
+        self.keymap, self.mouse_settings, self.pad_settings = pending
         self.held.clear()
         LOG.info("settings updated from the web page")
 
@@ -123,6 +125,7 @@ class Bridge:
         """Read-only view for the web page (called from another thread)."""
         return {
             "report": decode_report(self.last_report),
+            "pad_raw": decode_report(self.pad.report if self.pad is not None else None),
             "pc_connected": self.host_ready,
             "pad_connected": self.pad is not None,
             "paused": self.paused,
@@ -236,7 +239,8 @@ class Bridge:
         self.smoothed, right_stick = mouse_step(
             self.smoothed, delta, TICK_SECONDS, self.mouse_settings
         )
-        pad_report = self.pad.report if self.pad is not None else None
+        raw_pad = self.pad.report if self.pad is not None else None
+        pad_report = filter_pad_sticks(raw_pad, self.pad_settings)
         if self.paused:
             return frozenset(), (0.0, 0.0), pad_report
         return frozenset(self.held), right_stick, pad_report
@@ -287,7 +291,7 @@ def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     config_path = Path(sys.argv[1]) if len(sys.argv) > 1 else CONFIG_PATH
     try:
-        keymap, mouse_settings = load_keymap(config_path)
+        settings = load_keymap(config_path)
     except (OSError, ValueError) as exc:
         LOG.error("config error: %s", exc)
         return 1
@@ -297,7 +301,7 @@ def main():
         LOG.error("cannot open %s (is the gadget set up?): %s", HID_DEVICE, exc)
         return 1
     preload_feature_reports(hid_fd, FEATURES_PATH)
-    bridge = Bridge(keymap, mouse_settings, hid_fd)
+    bridge = Bridge(settings, hid_fd)
     start_web_ui(bridge, config_path, keymap_from_config)
     try:
         bridge.run()

@@ -141,6 +141,61 @@ def merge_reports(pad_report, keyboard_report):
     return bytes(merged)
 
 
+@dataclass(frozen=True)
+class PadSettings:
+    """How the real PS5 pad's sticks are used (for worn sticks that drift)."""
+    left_deadzone: float = 0.1    # 0..1 of full tilt that counts as "not touched"
+    right_deadzone: float = 0.1
+    use_left_stick: bool = True
+    use_right_stick: bool = True
+
+
+def parse_pad_settings(raw):
+    pad_raw = raw.get("pad", {})
+    if not isinstance(pad_raw, dict):
+        raise ValueError("'pad' must be an object")
+    try:
+        pad = PadSettings(**pad_raw)
+    except TypeError as exc:
+        raise ValueError(f"bad 'pad' settings: {exc}") from exc
+    if not all(isinstance(v, bool) for v in (pad.use_left_stick, pad.use_right_stick)):
+        raise ValueError("pad use_left_stick / use_right_stick must be true or false")
+    if not all(isinstance(v, (int, float)) and 0 <= v < 1
+               for v in (pad.left_deadzone, pad.right_deadzone)):
+        raise ValueError("pad deadzones must be numbers in [0, 1)")
+    return pad
+
+
+def _axis_to_unit(value):
+    """0..255 -> -1..1 so that both 0 and 255 reach full tilt exactly."""
+    offset = value - AXIS_CENTER
+    return offset / (AXIS_CENTER - 1) if offset > 0 else offset / AXIS_CENTER
+
+
+def _filter_stick(x_byte, y_byte, deadzone, enabled):
+    if not enabled:
+        return AXIS_CENTER, AXIS_CENTER
+    x = _axis_to_unit(x_byte)
+    y = _axis_to_unit(y_byte)
+    magnitude = (x * x + y * y) ** 0.5
+    if magnitude <= deadzone:
+        return AXIS_CENTER, AXIS_CENTER
+    scale = min(1.0, (magnitude - deadzone) / (1.0 - deadzone)) / magnitude
+    return to_axis(x * scale), to_axis(y * scale)
+
+
+def filter_pad_sticks(pad_report, settings):
+    """Radial deadzone / on-off per stick of the real pad, before merging."""
+    if pad_report is None:
+        return None
+    out = bytearray(pad_report)
+    out[OFFSET_LX], out[OFFSET_LY] = _filter_stick(
+        pad_report[OFFSET_LX], pad_report[OFFSET_LY], settings.left_deadzone, settings.use_left_stick)
+    out[OFFSET_RX], out[OFFSET_RY] = _filter_stick(
+        pad_report[OFFSET_RX], pad_report[OFFSET_RY], settings.right_deadzone, settings.use_right_stick)
+    return bytes(out)
+
+
 def decode_report(report):
     """64-byte report -> plain dict for the web page (buttons use the config action names)."""
     if report is None:

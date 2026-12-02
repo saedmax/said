@@ -89,7 +89,7 @@ def make_handler(bridge, config_path, keymap_from_config):
                 return
             try:
                 raw = json.loads(self.rfile.read(length))
-                keymap, mouse = keymap_from_config(raw)
+                settings = keymap_from_config(raw)
             except (ValueError, TypeError) as exc:
                 self.send_json({"error": str(exc)}, 400)
                 return
@@ -98,7 +98,7 @@ def make_handler(bridge, config_path, keymap_from_config):
                 tmp.write_text(json.dumps(raw, indent=2, ensure_ascii=False) + "\n",
                                encoding="utf-8")
                 os.replace(tmp, config_path)
-            bridge.request_settings(keymap, mouse)
+            bridge.request_settings(settings)
             LOG.info("config saved from the web page")
             self.send_json({"ok": True})
 
