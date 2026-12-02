@@ -10,6 +10,16 @@ from pad_logic import (
 )
 
 
+def test_decode_report_for_the_web_page():
+    from pad_logic import decode_report
+    state = decode_report(pack_report({"A", "LB", "GUIDE", "RT", "DPAD_LEFT", "LEFT_UP"}, (1.0, 0)))
+    assert state["lx"] == 128 and state["ly"] == 0 and state["rx"] == 255
+    assert state["r2"] == 255 and state["l2"] == 0
+    assert state["hat"] == 6
+    assert set(state["buttons"]) == {"A", "LB", "GUIDE", "RT"}
+    assert decode_report(None) is None
+
+
 def real_pad_report(**changes):
     """A neutral report as a real pad sends it, with gyro/battery noise in the tail."""
     report = bytearray(NEUTRAL_REPORT)

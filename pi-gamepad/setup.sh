@@ -32,7 +32,9 @@ apt-get install -y python3-evdev
 
 echo "3/4 copy files to $INSTALL_DIR"
 mkdir -p "$INSTALL_DIR"
-cp "$SRC_DIR"/{gadget.sh,kbm2pad.py,pad_logic.py,pad_source.py,capture_dualsense.py,dualsense_descriptor.hex} "$INSTALL_DIR"/
+cp "$SRC_DIR"/{gadget.sh,kbm2pad.py,pad_logic.py,pad_source.py,webui.py,capture_dualsense.py,dualsense_descriptor.hex} "$INSTALL_DIR"/
+mkdir -p "$INSTALL_DIR/web"
+cp "$SRC_DIR"/web/index.html "$INSTALL_DIR/web/"
 [ -f "$INSTALL_DIR/config.json" ] || cp "$SRC_DIR/config.json" "$INSTALL_DIR"/
 chmod +x "$INSTALL_DIR/gadget.sh" "$INSTALL_DIR/kbm2pad.py"
 

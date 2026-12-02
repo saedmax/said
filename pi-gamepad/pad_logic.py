@@ -141,6 +141,21 @@ def merge_reports(pad_report, keyboard_report):
     return bytes(merged)
 
 
+def decode_report(report):
+    """64-byte report -> plain dict for the web page (buttons use the config action names)."""
+    if report is None:
+        return None
+    buttons = [name for name, (offset, bit) in BUTTON_BITS.items() if report[offset] & (1 << bit)]
+    return {
+        "lx": report[OFFSET_LX], "ly": report[OFFSET_LY],
+        "rx": report[OFFSET_RX], "ry": report[OFFSET_RY],
+        "l2": report[OFFSET_L2], "r2": report[OFFSET_R2],
+        "hat": report[OFFSET_HAT] & 0x0F,
+        "buttons": buttons,
+        "battery": report[OFFSET_BATTERY],
+    }
+
+
 def parse_rumble(output_report):
     """PC output report 0x02 -> (strong, weak) motor levels 0..65535, or None.
 

@@ -18,10 +18,11 @@ import evdev
 from evdev import ecodes
 
 from pad_logic import (
-    GET_REPORT_STRUCT, NEUTRAL_REPORT, merge_reports, mouse_step, pack_get_report,
-    pack_report, parse_config, parse_feature_reports, parse_rumble,
+    GET_REPORT_STRUCT, NEUTRAL_REPORT, decode_report, merge_reports, mouse_step,
+    pack_get_report, pack_report, parse_config, parse_feature_reports, parse_rumble,
 )
 from pad_source import PadSource, find_hidraw
+from webui import start_web_ui
 
 HID_DEVICE = "/dev/hidg0"
 CONFIG_PATH = Path(__file__).with_name("config.json")
@@ -35,16 +36,21 @@ HOST_OUTPUT_MAX = 64          # rumble/LED reports from the PC; read and dropped
 LOG = logging.getLogger("kbm2pad")
 
 
-def load_keymap(path):
-    with open(path, encoding="utf-8") as handle:
-        keymap_by_name, mouse = parse_config(json.load(handle))
+def keymap_from_config(raw):
+    """Validated config dict -> ({evdev code: action}, MouseSettings). Raises ValueError."""
+    keymap_by_name, mouse = parse_config(raw)
     keymap = {}
     for name, action in keymap_by_name.items():
         code = ecodes.ecodes.get(name)
-        if code is None:
-            raise ValueError(f"unknown key name '{name}' in {path}")
+        if not isinstance(code, int):
+            raise ValueError(f"unknown key name '{name}'")
         keymap[code] = action
     return keymap, mouse
+
+
+def load_keymap(path):
+    with open(path, encoding="utf-8") as handle:
+        return keymap_from_config(json.load(handle))
 
 
 def preload_feature_reports(hid_fd, path):
@@ -98,7 +104,30 @@ class Bridge:
         self.sequence = 0
         self.host_ready = True
         self.pad = None
+        self.last_report = None
+        self.pending_settings = None   # set by the web page thread, applied in run()
         self.selector.register(hid_fd, selectors.EVENT_READ)
+
+    def request_settings(self, keymap, mouse_settings):
+        self.pending_settings = (keymap, mouse_settings)
+
+    def apply_pending_settings(self):
+        pending, self.pending_settings = self.pending_settings, None
+        if pending is None:
+            return
+        self.keymap, self.mouse_settings = pending
+        self.held.clear()
+        LOG.info("settings updated from the web page")
+
+    def snapshot(self):
+        """Read-only view for the web page (called from another thread)."""
+        return {
+            "report": decode_report(self.last_report),
+            "pc_connected": self.host_ready,
+            "pad_connected": self.pad is not None,
+            "paused": self.paused,
+            "devices": sorted(device.name for device in list(self.devices.values())),
+        }
 
     def rescan_pad(self):
         if self.pad is not None:
@@ -218,6 +247,7 @@ class Bridge:
             return
         actions, right_stick, pad_report = state
         report = merge_reports(pad_report, pack_report(actions, right_stick, self.sequence))
+        self.last_report = report
         try:
             os.write(self.hid_fd, report)
         except BlockingIOError:
@@ -240,6 +270,7 @@ class Bridge:
         next_tick = time.monotonic()
         next_rescan = 0.0
         while True:
+            self.apply_pending_settings()
             now = time.monotonic()
             if now >= next_rescan:
                 self.rescan()
@@ -266,8 +297,10 @@ def main():
         LOG.error("cannot open %s (is the gadget set up?): %s", HID_DEVICE, exc)
         return 1
     preload_feature_reports(hid_fd, FEATURES_PATH)
+    bridge = Bridge(keymap, mouse_settings, hid_fd)
+    start_web_ui(bridge, config_path, keymap_from_config)
     try:
-        Bridge(keymap, mouse_settings, hid_fd).run()
+        bridge.run()
     except KeyboardInterrupt:
         pass
     finally:
