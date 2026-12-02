@@ -1,0 +1,12 @@
+[Unit]
+Description=Pi Gamepad USB gadget
+After=sys-kernel-config.mount
+Wants=sys-kernel-config.mount
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/pi-gamepad/gadget.sh
+
+[Install]
+WantedBy=multi-user.target

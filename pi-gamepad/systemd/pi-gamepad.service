@@ -1,0 +1,12 @@
+[Unit]
+Description=Pi Gamepad keyboard+mouse bridge
+Requires=pi-gamepad-gadget.service
+After=pi-gamepad-gadget.service
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/pi-gamepad/kbm2pad.py /opt/pi-gamepad/config.json
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
