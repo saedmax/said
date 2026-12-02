@@ -17,8 +17,12 @@ else
 fi
 
 echo "1/4 enable USB gadget mode in $BOOT_CONFIG"
-if ! grep -q '^dtoverlay=dwc2' "$BOOT_CONFIG"; then
-  printf '\n[all]\ndtoverlay=dwc2,dr_mode=peripheral\n' >> "$BOOT_CONFIG"
+# Match the exact peripheral line: Bookworm's stock config.txt already has
+# "dtoverlay=dwc2,dr_mode=host" under [cm5], which must not count as enabled.
+GADGET_OVERLAY='dtoverlay=dwc2,dr_mode=peripheral'
+if ! grep -qx "$GADGET_OVERLAY" "$BOOT_CONFIG"; then
+  cp "$BOOT_CONFIG" "$BOOT_CONFIG.bak-before-pi-gamepad"
+  printf '\n[all]\n%s\n' "$GADGET_OVERLAY" >> "$BOOT_CONFIG"
 fi
 grep -qx 'libcomposite' /etc/modules || echo 'libcomposite' >> /etc/modules
 
