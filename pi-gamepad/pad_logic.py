@@ -5,6 +5,7 @@ The report layout follows the DualSense (PS5) USB input report 0x01,
 which Steam and SDL read by byte offset.
 """
 
+import struct
 from dataclasses import dataclass
 
 # Action names stay Xbox-style (config.json uses them); values are
@@ -98,6 +99,31 @@ def pack_report(actions, right_stick, sequence=0):
 
 
 NEUTRAL_REPORT = pack_report(frozenset(), (0.0, 0.0))
+
+# struct usb_hidg_report from <linux/usb/g_hid.h>: id, userspace_req, length, data[64], pad[4]
+GET_REPORT_STRUCT = struct.Struct("<BBH64s4x")
+GET_REPORT_MAX = 64
+
+
+def parse_feature_reports(raw):
+    """{"05": "0500...", ...} -> {0x05: bytes}. Each payload starts with its own id."""
+    if not isinstance(raw, dict):
+        raise ValueError("feature reports must be an object of id -> hex")
+    reports = {}
+    for key, value in raw.items():
+        report_id = int(key, 16)
+        data = bytes.fromhex(value)
+        if not data or data[0] != report_id:
+            raise ValueError(f"feature {key}: data must start with its report id")
+        if len(data) > GET_REPORT_MAX:
+            raise ValueError(f"feature {key}: {len(data)} bytes, max {GET_REPORT_MAX}")
+        reports[report_id] = data
+    return reports
+
+
+def pack_get_report(report_id, data):
+    """Bytes for the GADGET_HID_WRITE_GET_REPORT ioctl (a standing answer)."""
+    return GET_REPORT_STRUCT.pack(report_id, 0, len(data), data)
 
 
 def apply_deadzone(value, deadzone):

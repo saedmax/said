@@ -1,9 +1,42 @@
 import pytest
 
+from pathlib import Path
+
 from pad_logic import (
-    HAT_NEUTRAL, NEUTRAL_REPORT, REPORT_ID, REPORT_LENGTH, MouseSettings,
-    apply_deadzone, hat_value, mouse_step, pack_report, parse_config,
+    GET_REPORT_STRUCT, HAT_NEUTRAL, NEUTRAL_REPORT, REPORT_ID, REPORT_LENGTH,
+    MouseSettings, apply_deadzone, hat_value, mouse_step, pack_get_report,
+    pack_report, parse_config, parse_feature_reports,
 )
+
+
+def test_descriptor_file_is_the_289_byte_dualsense_one():
+    hex_text = Path(__file__).with_name("dualsense_descriptor.hex").read_text()
+    descriptor = bytes.fromhex(hex_text.strip())
+    assert len(descriptor) == 289
+    assert descriptor.startswith(bytes.fromhex("05010905a1018501"))
+    assert descriptor.endswith(b"\xc0")
+
+
+def test_get_report_struct_matches_kernel_layout():
+    assert GET_REPORT_STRUCT.size == 72
+    packed = pack_get_report(0x09, b"\x09\xaa\xbb")
+    assert packed[:4] == bytes([0x09, 0, 3, 0])
+    assert packed[4:7] == b"\x09\xaa\xbb"
+
+
+def test_parse_feature_reports_accepts_valid():
+    assert parse_feature_reports({"20": "20ff"}) == {0x20: b"\x20\xff"}
+
+
+@pytest.mark.parametrize("raw", [
+    [],
+    {"05": "0600"},          # payload id does not match key
+    {"05": ""},
+    {"05": "05" + "00" * 64},  # 65 bytes
+])
+def test_parse_feature_reports_rejects_invalid(raw):
+    with pytest.raises(ValueError):
+        parse_feature_reports(raw)
 
 # Byte offsets inside the 64-byte DualSense USB input report.
 LX, LY, RX, RY, L2, R2, SEQ, BTN0, BTN1, BTN2 = range(1, 11)

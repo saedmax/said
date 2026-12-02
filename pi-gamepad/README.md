@@ -75,6 +75,16 @@ sudo poweroff
 | الأسهم أو 1 2 3 4 | الأسهم (D-pad) |
 | F12 | إيقاف/تشغيل مؤقت |
 
+### انسخ معلومات يد PS5 الحقيقية (اختياري)
+يخلي الرازبيري يرد على Steam بمعايرة يدك ورقمها وإصدارها، بدل أصفار.
+1. شبك يد PS5 بمنفذ USB-A (الأسود) بالرازبيري.
+2. شغّل:
+```bash
+sudo python3 /opt/pi-gamepad/capture_dualsense.py /opt/pi-gamepad/dualsense_features.json
+sudo systemctl restart pi-gamepad
+```
+3. تقدر تفصل اليد بعدها. الملف يبقى بالرازبيري وما ينرفع لـ git.
+
 ### تغيير الأزرار أو حساسية الماوس
 ```bash
 sudo nano /opt/pi-gamepad/config.json

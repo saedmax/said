@@ -5,6 +5,7 @@ Runs on a Raspberry Pi 4 in USB gadget mode (/dev/hidg0).
 """
 
 import errno
+import fcntl
 import json
 import logging
 import os
@@ -16,10 +17,16 @@ from pathlib import Path
 import evdev
 from evdev import ecodes
 
-from pad_logic import NEUTRAL_REPORT, mouse_step, pack_report, parse_config
+from pad_logic import (
+    GET_REPORT_STRUCT, NEUTRAL_REPORT, mouse_step, pack_get_report, pack_report,
+    parse_config, parse_feature_reports,
+)
 
 HID_DEVICE = "/dev/hidg0"
 CONFIG_PATH = Path(__file__).with_name("config.json")
+FEATURES_PATH = Path(__file__).with_name("dualsense_features.json")
+# _IOW('g', 0x42, struct usb_hidg_report) from <linux/usb/g_hid.h>
+GADGET_HID_WRITE_GET_REPORT = (1 << 30) | (GET_REPORT_STRUCT.size << 16) | (ord("g") << 8) | 0x42
 TICK_SECONDS = 0.004          # 250 reports/second
 RESCAN_SECONDS = 2.0          # look for newly plugged devices
 KEEPALIVE_SECONDS = 0.1       # resend an unchanged state so the PC sees a live pad
@@ -37,6 +44,32 @@ def load_keymap(path):
             raise ValueError(f"unknown key name '{name}' in {path}")
         keymap[code] = action
     return keymap, mouse
+
+
+def preload_feature_reports(hid_fd, path):
+    """Give the kernel standing answers for the PC's GET_REPORT requests.
+
+    Without them the gadget answers zeros (no calibration, no serial).
+    """
+    if not path.exists():
+        LOG.info("no %s: feature reports will read as zeros "
+                 "(run capture_dualsense.py with your PS5 pad plugged in)", path.name)
+        return 0
+    try:
+        with open(path, encoding="utf-8") as handle:
+            reports = parse_feature_reports(json.load(handle))
+    except (OSError, ValueError) as exc:
+        LOG.warning("ignoring %s: %s", path, exc)
+        return 0
+    loaded = 0
+    for report_id, data in reports.items():
+        try:
+            fcntl.ioctl(hid_fd, GADGET_HID_WRITE_GET_REPORT, pack_get_report(report_id, data))
+            loaded += 1
+        except OSError as exc:
+            LOG.warning("kernel refused feature report 0x%02x: %s", report_id, exc)
+    LOG.info("loaded %d feature reports from %s", loaded, path.name)
+    return loaded
 
 
 def is_input_we_want(device):
@@ -196,6 +229,7 @@ def main():
     except OSError as exc:
         LOG.error("cannot open %s (is the gadget set up?): %s", HID_DEVICE, exc)
         return 1
+    preload_feature_reports(hid_fd, FEATURES_PATH)
     try:
         Bridge(keymap, mouse_settings, hid_fd).run()
     except KeyboardInterrupt:

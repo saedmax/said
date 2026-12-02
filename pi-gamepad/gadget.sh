@@ -3,6 +3,13 @@
 set -euo pipefail
 
 GADGET=/sys/kernel/config/usb_gadget/pi_gamepad
+SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
+DESCRIPTOR_HEX="$SCRIPT_DIR/dualsense_descriptor.hex"   # copied from a real DualSense
+
+if [ ! -s "$DESCRIPTOR_HEX" ]; then
+  echo "missing $DESCRIPTOR_HEX" >&2
+  exit 1
+fi
 
 modprobe libcomposite
 mountpoint -q /sys/kernel/config || mount -t configfs none /sys/kernel/config
@@ -35,23 +42,11 @@ echo 0 > functions/hid.usb0/protocol
 echo 0 > functions/hid.usb0/subclass
 echo 64 > functions/hid.usb0/report_length
 
-# DualSense-shaped descriptor. Input report 0x01 is 64 bytes:
-# id, LX LY RX RY L2 R2, counter, hat + 15 buttons + 13 pad bits, 52 vendor bytes.
-# Output 0x02 (rumble/LEDs) and features 0x05/0x09/0x20 exist because Steam asks for them.
-printf '%b' \
-'\x05\x01\x09\x05\xa1\x01\x85\x01'\
-'\x09\x30\x09\x31\x09\x32\x09\x35\x09\x33\x09\x34\x15\x00\x26\xff\x00\x75\x08\x95\x06\x81\x02'\
-'\x06\x00\xff\x09\x20\x95\x01\x81\x02'\
-'\x05\x01\x09\x39\x15\x00\x25\x07\x35\x00\x46\x3b\x01\x65\x14\x75\x04\x95\x01\x81\x42'\
-'\x65\x00\x45\x00'\
-'\x05\x09\x19\x01\x29\x0f\x15\x00\x25\x01\x75\x01\x95\x0f\x81\x02'\
-'\x06\x00\xff\x09\x21\x95\x0d\x81\x02'\
-'\x09\x22\x15\x00\x26\xff\x00\x75\x08\x95\x34\x81\x02'\
-'\x85\x02\x09\x23\x95\x2f\x91\x02'\
-'\x85\x05\x09\x33\x95\x28\xb1\x02'\
-'\x85\x09\x09\x24\x95\x13\xb1\x02'\
-'\x85\x20\x09\x26\x95\x3f\xb1\x02'\
-'\xc0' > functions/hid.usb0/report_desc
+# The real DualSense USB report descriptor (289 bytes), byte for byte.
+# Input report 0x01 is 64 bytes; output 0x02 is rumble/LEDs; the rest are
+# feature reports that kbm2pad answers from dualsense_features.json.
+python3 -c 'import sys; sys.stdout.buffer.write(bytes.fromhex(open(sys.argv[1]).read()))' \
+  "$DESCRIPTOR_HEX" > functions/hid.usb0/report_desc
 
 ln -s functions/hid.usb0 configs/c.1/
 
