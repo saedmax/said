@@ -4,9 +4,83 @@ from pathlib import Path
 
 from pad_logic import (
     GET_REPORT_STRUCT, HAT_NEUTRAL, NEUTRAL_REPORT, REPORT_ID, REPORT_LENGTH,
-    MouseSettings, apply_deadzone, hat_value, mouse_step, pack_get_report,
-    pack_report, parse_config, parse_feature_reports,
+    MouseSettings, apply_deadzone, hat_value, merge_reports, mouse_step,
+    pack_get_report, pack_report, pad_report_from_raw, parse_config,
+    parse_feature_reports, parse_rumble,
 )
+
+
+def real_pad_report(**changes):
+    """A neutral report as a real pad sends it, with gyro/battery noise in the tail."""
+    report = bytearray(NEUTRAL_REPORT)
+    report[16:22] = b"\x11\x22\x33\x44\x55\x66"   # gyro
+    for offset, value in changes.items():
+        report[int(offset[1:])] = value
+    return bytes(report)
+
+
+def test_usb_pad_report_is_used_as_is():
+    raw = real_pad_report()
+    assert pad_report_from_raw(raw) == raw
+
+
+def test_bluetooth_report_0x31_is_converted_to_usb_layout():
+    usb = real_pad_report(b1=10)
+    bt = bytes([0x31, 0x40]) + usb[1:] + b"\x00" * 14   # 78 bytes over Bluetooth
+    assert pad_report_from_raw(bt) == usb
+
+
+@pytest.mark.parametrize("raw", [b"", b"\x01\x80", b"\x02" + b"\x00" * 63])
+def test_unknown_or_short_pad_reports_are_ignored(raw):
+    assert pad_report_from_raw(raw) is None
+
+
+def test_merge_without_pad_is_keyboard_report():
+    keyboard = pack_report({"A"}, (0, 0), sequence=5)
+    assert merge_reports(None, keyboard) == keyboard
+
+
+def test_merge_takes_stronger_stick_per_axis():
+    pad = real_pad_report(b1=60, b2=150)          # pad LX left a bit, LY down a bit
+    keyboard = pack_report({"LEFT_RIGHT"}, (0, 0))  # LX full right, LY centre
+    merged = merge_reports(pad, keyboard)
+    assert merged[1] == 255     # keyboard is further from centre on X
+    assert merged[2] == 150     # pad wins on Y
+
+
+def test_merge_triggers_take_the_max_and_buttons_combine():
+    pad = real_pad_report(b5=90, b8=HAT_NEUTRAL | 0x20)  # L2 half, Cross held
+    keyboard = pack_report({"Y", "RT"}, (0, 0))
+    merged = merge_reports(pad, keyboard)
+    assert (merged[5], merged[6]) == (90, 255)
+    assert merged[8] >> 4 == 0b1010          # Cross + Triangle
+    assert merged[9] & 0b1000                # R2 bit from keyboard
+
+
+def test_merge_hat_prefers_keyboard_when_it_is_pressed():
+    pad = real_pad_report(b8=4)               # pad D-pad down
+    assert merge_reports(pad, pack_report(set(), (0, 0)))[8] & 0x0F == 4
+    assert merge_reports(pad, pack_report({"DPAD_UP"}, (0, 0)))[8] & 0x0F == 0
+
+
+def test_merge_keeps_pad_gyro_and_uses_keyboard_sequence():
+    merged = merge_reports(real_pad_report(), pack_report(set(), (0, 0), sequence=77))
+    assert merged[16:22] == b"\x11\x22\x33\x44\x55\x66"
+    assert merged[7] == 77
+
+
+def test_parse_rumble_reads_both_motors():
+    report = bytes([0x02, 0x03, 0x00, 40, 200]) + b"\x00" * 43
+    assert parse_rumble(report) == (200 * 257, 40 * 257)   # (strong=left, weak=right)
+
+
+@pytest.mark.parametrize("report", [
+    b"",
+    bytes([0x02, 0x00, 0x00, 40, 200]) + b"\x00" * 43,  # LED-only update, no rumble flag
+    bytes([0x05, 0x03, 0x00, 40, 200]),
+])
+def test_parse_rumble_ignores_other_reports(report):
+    assert parse_rumble(report) is None
 
 
 def test_descriptor_file_is_the_289_byte_dualsense_one():

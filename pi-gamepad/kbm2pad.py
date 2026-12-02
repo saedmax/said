@@ -18,9 +18,10 @@ import evdev
 from evdev import ecodes
 
 from pad_logic import (
-    GET_REPORT_STRUCT, NEUTRAL_REPORT, mouse_step, pack_get_report, pack_report,
-    parse_config, parse_feature_reports,
+    GET_REPORT_STRUCT, NEUTRAL_REPORT, merge_reports, mouse_step, pack_get_report,
+    pack_report, parse_config, parse_feature_reports, parse_rumble,
 )
+from pad_source import PadSource, find_hidraw
 
 HID_DEVICE = "/dev/hidg0"
 CONFIG_PATH = Path(__file__).with_name("config.json")
@@ -96,9 +97,30 @@ class Bridge:
         self.last_sent_at = 0.0
         self.sequence = 0
         self.host_ready = True
+        self.pad = None
         self.selector.register(hid_fd, selectors.EVENT_READ)
 
+    def rescan_pad(self):
+        if self.pad is not None:
+            return
+        path = find_hidraw()
+        if path is None:
+            return
+        try:
+            self.pad = PadSource(path)
+        except OSError as exc:
+            LOG.warning("cannot open PS5 pad %s: %s", path, exc)
+            return
+        self.selector.register(self.pad, selectors.EVENT_READ)
+
+    def drop_pad(self):
+        LOG.info("PS5 pad gone")
+        self.selector.unregister(self.pad)
+        self.pad.close()
+        self.pad = None
+
     def rescan(self):
+        self.rescan_pad()
         for path in evdev.list_devices():
             if path in self.devices:
                 continue
@@ -144,19 +166,29 @@ class Bridge:
             self.held.discard(action)
 
     def drain_host_output(self):
-        """Steam sends LED/rumble output reports; read them so the queue never fills."""
+        """Read the PC's LED/rumble output reports; pass rumble on to the real pad."""
         try:
-            os.read(self.hid_fd, HOST_OUTPUT_MAX)
+            data = os.read(self.hid_fd, HOST_OUTPUT_MAX)
         except (BlockingIOError, InterruptedError):
-            pass
+            return
         except OSError as exc:
             if exc.errno not in (errno.ESHUTDOWN, errno.EPIPE, errno.EAGAIN):
                 raise
+            return
+        rumble = parse_rumble(data)
+        if rumble is not None and self.pad is not None:
+            self.pad.rumble(*rumble)
 
     def read_ready(self, timeout):
         for key, _ in self.selector.select(timeout):
             if key.fileobj == self.hid_fd:
                 self.drain_host_output()
+                continue
+            if key.fileobj is self.pad:
+                try:
+                    self.pad.read()
+                except OSError:
+                    self.drop_pad()
                 continue
             device = key.fileobj
             try:
@@ -166,22 +198,26 @@ class Bridge:
                 self.drop(device)
 
     def build_state(self):
-        """Pad state without the sequence counter: (actions, right_stick)."""
+        """State without the counter: (actions, right_stick, real pad report or None).
+
+        F12 pause only silences keyboard/mouse; a real pad keeps working.
+        """
         delta = tuple(self.mouse_delta)
         self.mouse_delta = [0, 0]
         self.smoothed, right_stick = mouse_step(
             self.smoothed, delta, TICK_SECONDS, self.mouse_settings
         )
+        pad_report = self.pad.report if self.pad is not None else None
         if self.paused:
-            return frozenset(), (0.0, 0.0)
-        return frozenset(self.held), right_stick
+            return frozenset(), (0.0, 0.0), pad_report
+        return frozenset(self.held), right_stick, pad_report
 
     def send(self, state):
         now = time.monotonic()
         if state == self.last_state and now - self.last_sent_at < KEEPALIVE_SECONDS:
             return
-        actions, right_stick = state
-        report = pack_report(actions, right_stick, self.sequence)
+        actions, right_stick, pad_report = state
+        report = merge_reports(pad_report, pack_report(actions, right_stick, self.sequence))
         try:
             os.write(self.hid_fd, report)
         except BlockingIOError:

@@ -100,6 +100,60 @@ def pack_report(actions, right_stick, sequence=0):
 
 NEUTRAL_REPORT = pack_report(frozenset(), (0.0, 0.0))
 
+BT_REPORT_ID = 0x31          # full Bluetooth input report: id, tag, then the USB layout
+OUTPUT_REPORT_ID = 0x02
+RUMBLE_FLAGS = 0x03           # valid_flag0: compatible vibration | haptics select
+AXIS_OFFSETS = (OFFSET_LX, OFFSET_LY, OFFSET_RX, OFFSET_RY)
+
+
+def pad_report_from_raw(raw):
+    """A real DualSense's hidraw input -> 64-byte USB-layout report, or None."""
+    if len(raw) >= REPORT_LENGTH and raw[0] == REPORT_ID:
+        return bytes(raw[:REPORT_LENGTH])
+    if len(raw) >= REPORT_LENGTH + 1 and raw[0] == BT_REPORT_ID:
+        return bytes([REPORT_ID]) + bytes(raw[2:REPORT_LENGTH + 1])
+    return None
+
+
+def merge_reports(pad_report, keyboard_report):
+    """Real pad + keyboard/mouse -> one report.
+
+    Sticks: per axis, whichever is further from centre. Triggers: the max.
+    Buttons: combined. D-pad: keyboard when pressed, else pad.
+    Gyro, touchpad and battery come from the pad; the counter from the keyboard side.
+    """
+    if pad_report is None:
+        return keyboard_report
+    merged = bytearray(pad_report)
+    for offset in AXIS_OFFSETS:
+        pad_value, key_value = pad_report[offset], keyboard_report[offset]
+        if abs(key_value - AXIS_CENTER) > abs(pad_value - AXIS_CENTER):
+            merged[offset] = key_value
+    for offset in (OFFSET_L2, OFFSET_R2):
+        merged[offset] = max(pad_report[offset], keyboard_report[offset])
+    merged[OFFSET_SEQ] = keyboard_report[OFFSET_SEQ]
+    key_hat = keyboard_report[OFFSET_HAT] & 0x0F
+    hat = key_hat if key_hat != HAT_NEUTRAL else pad_report[OFFSET_HAT] & 0x0F
+    face = (pad_report[OFFSET_HAT] | keyboard_report[OFFSET_HAT]) & 0xF0
+    merged[OFFSET_HAT] = face | hat
+    for offset in (9, 10):
+        merged[offset] = pad_report[offset] | keyboard_report[offset]
+    return bytes(merged)
+
+
+def parse_rumble(output_report):
+    """PC output report 0x02 -> (strong, weak) motor levels 0..65535, or None.
+
+    Byte 3 is the right (weak, high frequency) motor, byte 4 the left (strong).
+    """
+    if len(output_report) < 5 or output_report[0] != OUTPUT_REPORT_ID:
+        return None
+    if not output_report[1] & RUMBLE_FLAGS:
+        return None
+    weak, strong = output_report[3], output_report[4]
+    return strong * 257, weak * 257
+
+
 # struct usb_hidg_report from <linux/usb/g_hid.h>: id, userspace_req, length, data[64], pad[4]
 GET_REPORT_STRUCT = struct.Struct("<BBH64s4x")
 GET_REPORT_MAX = 64
