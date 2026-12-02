@@ -1,11 +1,12 @@
 # Pi Gamepad — كيبورد وماوس كأنها يد تحكم
 
-الرازبيري 4 يقرأ الكيبورد والماوس، ويطلع للكمبيوتر كأنه **يد تحكم USB**.
+الرازبيري 4 يقرأ الكيبورد والماوس، ويطلع للكمبيوتر كأنه **يد PS5 (DualSense)** بالكيبل.
+Steam يتعرف عليها مثل يد PS5 حقيقية، ويحولها للألعاب تلقائياً.
 ما تنصب أي برنامج على الكمبيوتر.
 
 ```
 كيبورد + ماوس ──USB──► Raspberry Pi 4 ──USB-C──► الكمبيوتر
-                                          (يشوفه "Pi Gamepad")
+                                          (يشوفه يد DualSense)
 ```
 
 ## تحتاج
@@ -49,7 +50,8 @@ sudo poweroff
 
 ### 5. تأكد
 - بالكمبيوتر: `Win + R` واكتب `joy.cpl`.
-- لازم يطلع **Pi Gamepad**.
+- لازم تطلع يد تحكم (Wireless Controller / DualSense).
+- بـ Steam: لازم تطلع **DualSense** في Settings ← Controller.
 - اضغط **Properties** وجرّب الأزرار.
 
 ## الأزرار
@@ -84,7 +86,7 @@ sudo systemctl restart pi-gamepad
 
 ## مشاكل
 
-**ما يطلع Pi Gamepad بالكمبيوتر**
+**ما تطلع اليد بالكمبيوتر**
 - جرّب كيبل ثاني. أغلب الكيبلات شحن فقط.
 - جرّب منفذ ثاني.
 
@@ -93,8 +95,9 @@ sudo systemctl restart pi-gamepad
 - الحل: **USB-C splitter** (كهرباء + بيانات). الشاحن بفرع، والكمبيوتر بفرع.
 
 **اللعبة ما تشوف اليد**
-- بعض الألعاب تقبل بس يد **Xbox**.
-- إذا اللعبة على Steam: من Steam ← Settings ← Controller ← فعّل **Generic Gamepad Configuration Support**.
+- افصل يد PS5 الحقيقية، عشان اللعبة ما تاخذها بدل الرازبيري.
+- بـ Steam: Settings ← Controller ← تأكد إن **PlayStation Controller Support** مفعّل.
+- الألعاب اللي برا Steam وتقبل بس يد Xbox: أضفها لـ Steam كـ "Non-Steam Game" عشان Steam Input يحولها.
 - Steam برنامج رسمي، ما يسبب حظر.
 
 **تشوف السجل**

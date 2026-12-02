@@ -1,24 +1,37 @@
-"""Pure logic: turn keyboard/mouse state into a gamepad HID report.
+"""Pure logic: turn keyboard/mouse state into a DualSense USB input report.
 
 No hardware access here, so it can be unit tested on any machine.
+The report layout follows the DualSense (PS5) USB input report 0x01,
+which Steam and SDL read by byte offset.
 """
 
-import struct
 from dataclasses import dataclass
 
+# Action names stay Xbox-style (config.json uses them); values are
+# (byte offset in the report, bit). A=Cross, B=Circle, X=Square, Y=Triangle.
 BUTTON_BITS = {
-    "A": 0, "B": 1, "X": 2, "Y": 3,
-    "LB": 4, "RB": 5, "LT": 6, "RT": 7,
-    "BACK": 8, "START": 9, "LS": 10, "RS": 11, "GUIDE": 12,
+    "X": (8, 4), "A": (8, 5), "B": (8, 6), "Y": (8, 7),
+    "LB": (9, 0), "RB": (9, 1), "LT": (9, 2), "RT": (9, 3),
+    "BACK": (9, 4), "START": (9, 5), "LS": (9, 6), "RS": (9, 7),
+    "GUIDE": (10, 0),
 }
 DPAD_ACTIONS = ("DPAD_UP", "DPAD_DOWN", "DPAD_LEFT", "DPAD_RIGHT")
 STICK_ACTIONS = ("LEFT_UP", "LEFT_DOWN", "LEFT_LEFT", "LEFT_RIGHT")
 SPECIAL_ACTIONS = ("PAUSE",)
 ALL_ACTIONS = frozenset(BUTTON_BITS) | set(DPAD_ACTIONS) | set(STICK_ACTIONS) | set(SPECIAL_ACTIONS)
 
-REPORT_LENGTH = 7
-AXIS_MAX = 127
-HAT_NEUTRAL = 0x0F
+REPORT_ID = 0x01
+REPORT_LENGTH = 64            # including the report id byte
+OFFSET_LX, OFFSET_LY, OFFSET_RX, OFFSET_RY = 1, 2, 3, 4
+OFFSET_L2, OFFSET_R2, OFFSET_SEQ = 5, 6, 7
+OFFSET_HAT = 8                # low nibble of the first button byte
+OFFSET_TOUCH = (33, 37)       # contact bytes; bit 7 set = finger not down
+OFFSET_BATTERY = 53
+NO_TOUCH = 0x80
+BATTERY_FULL = 0x2A           # status "full" + level 10
+AXIS_CENTER = 128
+TRIGGER_FULL = 255
+HAT_NEUTRAL = 8
 RECENTER_EPSILON = 0.01
 
 # (vertical, horizontal) -> hat value; vertical -1 = up, horizontal 1 = right.
@@ -27,7 +40,6 @@ _HAT_TABLE = {
     (1, 0): 4, (1, -1): 5, (0, -1): 6, (-1, -1): 7,
 }
 
-NEUTRAL_REPORT = struct.pack("<HBbbbb", 0, HAT_NEUTRAL, 0, 0, 0, 0)
 
 
 @dataclass(frozen=True)
@@ -53,23 +65,39 @@ def hat_value(up, down, left, right):
 
 
 def to_axis(value):
-    return round(clamp(value) * AXIS_MAX)
+    """-1..1 -> 0..255 with 128 as centre (DualSense axes are unsigned)."""
+    return min(255, int(AXIS_CENTER + clamp(value) * 127.5))
 
 
-def pack_report(actions, right_stick):
-    """actions: set of action names held. right_stick: (x, y) in -1..1."""
-    buttons = 0
-    for action in actions:
-        if action in BUTTON_BITS:
-            buttons |= 1 << BUTTON_BITS[action]
-    hat = hat_value(*(name in actions for name in DPAD_ACTIONS))
+def pack_report(actions, right_stick, sequence=0):
+    """actions: set of action names held. right_stick: (x, y) in -1..1.
+
+    Returns the 64-byte DualSense USB input report (report id included).
+    """
+    report = bytearray(REPORT_LENGTH)
+    report[0] = REPORT_ID
     left_x = axis_from_buttons("LEFT_LEFT" in actions, "LEFT_RIGHT" in actions)
     left_y = axis_from_buttons("LEFT_UP" in actions, "LEFT_DOWN" in actions)
     right_x, right_y = right_stick
-    return struct.pack(
-        "<HBbbbb", buttons, hat,
-        to_axis(left_x), to_axis(left_y), to_axis(right_x), to_axis(right_y),
-    )
+    report[OFFSET_LX] = to_axis(left_x)
+    report[OFFSET_LY] = to_axis(left_y)
+    report[OFFSET_RX] = to_axis(right_x)
+    report[OFFSET_RY] = to_axis(right_y)
+    report[OFFSET_L2] = TRIGGER_FULL if "LT" in actions else 0
+    report[OFFSET_R2] = TRIGGER_FULL if "RT" in actions else 0
+    report[OFFSET_SEQ] = sequence % 256
+    report[OFFSET_HAT] = hat_value(*(name in actions for name in DPAD_ACTIONS))
+    for action in actions:
+        if action in BUTTON_BITS:
+            offset, bit = BUTTON_BITS[action]
+            report[offset] |= 1 << bit
+    for offset in OFFSET_TOUCH:
+        report[offset] = NO_TOUCH
+    report[OFFSET_BATTERY] = BATTERY_FULL
+    return bytes(report)
+
+
+NEUTRAL_REPORT = pack_report(frozenset(), (0.0, 0.0))
 
 
 def apply_deadzone(value, deadzone):

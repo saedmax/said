@@ -1,36 +1,60 @@
-import struct
-
 import pytest
 
 from pad_logic import (
-    HAT_NEUTRAL, NEUTRAL_REPORT, REPORT_LENGTH, MouseSettings,
+    HAT_NEUTRAL, NEUTRAL_REPORT, REPORT_ID, REPORT_LENGTH, MouseSettings,
     apply_deadzone, hat_value, mouse_step, pack_report, parse_config,
 )
 
+# Byte offsets inside the 64-byte DualSense USB input report.
+LX, LY, RX, RY, L2, R2, SEQ, BTN0, BTN1, BTN2 = range(1, 11)
+TOUCH1, TOUCH2 = 33, 37
 
-def unpack(report):
-    return struct.unpack("<HBbbbb", report)
 
-
-def test_neutral_report_when_nothing_held():
+def test_report_shape_and_neutral_state():
     report = pack_report(set(), (0.0, 0.0))
     assert report == NEUTRAL_REPORT
-    assert len(report) == REPORT_LENGTH
+    assert len(report) == REPORT_LENGTH == 64
+    assert report[0] == REPORT_ID == 0x01
+    assert report[LX:R2 + 1] == bytes([128, 128, 128, 128, 0, 0])
+    assert report[BTN0] & 0x0F == HAT_NEUTRAL == 8
 
 
-def test_buttons_set_their_bits():
-    buttons, *_ = unpack(pack_report({"A", "RT", "START"}, (0, 0)))
-    assert buttons == (1 << 0) | (1 << 7) | (1 << 9)
+def test_touchpad_reports_no_fingers():
+    report = pack_report(set(), (0, 0))
+    assert report[TOUCH1] & 0x80 and report[TOUCH2] & 0x80
+
+
+def test_face_buttons_use_playstation_layout():
+    # Xbox-style names: A = Cross, B = Circle, X = Square, Y = Triangle.
+    report = pack_report({"A", "B", "X", "Y"}, (0, 0))
+    assert report[BTN0] >> 4 == 0b1111
+    assert pack_report({"A"}, (0, 0))[BTN0] >> 4 == 0b0010
+    assert pack_report({"X"}, (0, 0))[BTN0] >> 4 == 0b0001
+
+
+def test_shoulders_menu_and_stick_clicks():
+    report = pack_report({"LB", "RB", "BACK", "START", "LS", "RS"}, (0, 0))
+    assert report[BTN1] == 0b11110011
+    assert pack_report({"GUIDE"}, (0, 0))[BTN2] == 0b001
+
+
+def test_triggers_set_bit_and_full_analog():
+    report = pack_report({"LT", "RT"}, (0, 0))
+    assert report[BTN1] & 0b1100 == 0b1100
+    assert (report[L2], report[R2]) == (255, 255)
 
 
 def test_wasd_moves_left_stick_fully():
-    _, _, lx, ly, _, _ = unpack(pack_report({"LEFT_UP", "LEFT_RIGHT"}, (0, 0)))
-    assert (lx, ly) == (127, -127)
+    report = pack_report({"LEFT_UP", "LEFT_RIGHT"}, (0, 0))
+    assert (report[LX], report[LY]) == (255, 0)
 
 
 def test_opposite_keys_cancel():
-    _, _, lx, _, _, _ = unpack(pack_report({"LEFT_LEFT", "LEFT_RIGHT"}, (0, 0)))
-    assert lx == 0
+    assert pack_report({"LEFT_LEFT", "LEFT_RIGHT"}, (0, 0))[LX] == 128
+
+
+def test_dpad_goes_into_hat_nibble():
+    assert pack_report({"DPAD_RIGHT"}, (0, 0))[BTN0] & 0x0F == 2
 
 
 def test_hat_directions():
@@ -41,8 +65,12 @@ def test_hat_directions():
 
 
 def test_right_stick_is_clamped():
-    *_, rx, ry = unpack(pack_report(set(), (5.0, -5.0)))
-    assert (rx, ry) == (127, -127)
+    report = pack_report(set(), (5.0, -5.0))
+    assert (report[RX], report[RY]) == (255, 0)
+
+
+def test_sequence_byte_is_written():
+    assert pack_report(set(), (0, 0), sequence=300)[SEQ] == 300 % 256
 
 
 def test_deadzone_jumps_past_game_deadzone():

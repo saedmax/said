@@ -22,6 +22,8 @@ HID_DEVICE = "/dev/hidg0"
 CONFIG_PATH = Path(__file__).with_name("config.json")
 TICK_SECONDS = 0.004          # 250 reports/second
 RESCAN_SECONDS = 2.0          # look for newly plugged devices
+KEEPALIVE_SECONDS = 0.1       # resend an unchanged state so the PC sees a live pad
+HOST_OUTPUT_MAX = 64          # rumble/LED reports from the PC; read and dropped
 LOG = logging.getLogger("kbm2pad")
 
 
@@ -57,8 +59,11 @@ class Bridge:
         self.mouse_delta = [0, 0]
         self.smoothed = (0.0, 0.0)
         self.paused = False
-        self.last_report = None
+        self.last_state = None
+        self.last_sent_at = 0.0
+        self.sequence = 0
         self.host_ready = True
+        self.selector.register(hid_fd, selectors.EVENT_READ)
 
     def rescan(self):
         for path in evdev.list_devices():
@@ -105,8 +110,21 @@ class Bridge:
         else:
             self.held.discard(action)
 
+    def drain_host_output(self):
+        """Steam sends LED/rumble output reports; read them so the queue never fills."""
+        try:
+            os.read(self.hid_fd, HOST_OUTPUT_MAX)
+        except (BlockingIOError, InterruptedError):
+            pass
+        except OSError as exc:
+            if exc.errno not in (errno.ESHUTDOWN, errno.EPIPE, errno.EAGAIN):
+                raise
+
     def read_ready(self, timeout):
         for key, _ in self.selector.select(timeout):
+            if key.fileobj == self.hid_fd:
+                self.drain_host_output()
+                continue
             device = key.fileobj
             try:
                 for event in device.read():
@@ -114,19 +132,23 @@ class Bridge:
             except OSError:
                 self.drop(device)
 
-    def build_report(self):
+    def build_state(self):
+        """Pad state without the sequence counter: (actions, right_stick)."""
         delta = tuple(self.mouse_delta)
         self.mouse_delta = [0, 0]
         self.smoothed, right_stick = mouse_step(
             self.smoothed, delta, TICK_SECONDS, self.mouse_settings
         )
         if self.paused:
-            return NEUTRAL_REPORT
-        return pack_report(self.held, right_stick)
+            return frozenset(), (0.0, 0.0)
+        return frozenset(self.held), right_stick
 
-    def send(self, report):
-        if report == self.last_report:
+    def send(self, state):
+        now = time.monotonic()
+        if state == self.last_state and now - self.last_sent_at < KEEPALIVE_SECONDS:
             return
+        actions, right_stick = state
+        report = pack_report(actions, right_stick, self.sequence)
         try:
             os.write(self.hid_fd, report)
         except BlockingIOError:
@@ -141,7 +163,9 @@ class Bridge:
         if not self.host_ready:
             LOG.info("PC connected")
         self.host_ready = True
-        self.last_report = report
+        self.last_state = state
+        self.last_sent_at = now
+        self.sequence = (self.sequence + 1) % 256
 
     def run(self):
         next_tick = time.monotonic()
@@ -153,7 +177,7 @@ class Bridge:
                 next_rescan = now + RESCAN_SECONDS
             self.read_ready(max(0.0, next_tick - now))
             if time.monotonic() >= next_tick:
-                self.send(self.build_report())
+                self.send(self.build_state())
                 next_tick += TICK_SECONDS
                 if next_tick < time.monotonic():
                     next_tick = time.monotonic() + TICK_SECONDS
@@ -168,7 +192,7 @@ def main():
         LOG.error("config error: %s", exc)
         return 1
     try:
-        hid_fd = os.open(HID_DEVICE, os.O_WRONLY | os.O_NONBLOCK)
+        hid_fd = os.open(HID_DEVICE, os.O_RDWR | os.O_NONBLOCK)
     except OSError as exc:
         LOG.error("cannot open %s (is the gadget set up?): %s", HID_DEVICE, exc)
         return 1
