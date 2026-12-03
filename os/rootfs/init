@@ -1,0 +1,10 @@
+#!/bin/sh
+# First user-space process (PID 1).
+mount -t proc     proc /proc
+mount -t sysfs    sys  /sys
+mount -t devtmpfs dev  /dev 2>/dev/null
+mount -t tmpfs    tmp  /tmp
+hostname said
+cat /etc/motd
+echo "Kernel: $(uname -r)  Arch: $(uname -m)"
+exec setsid cttyhack /bin/sh
