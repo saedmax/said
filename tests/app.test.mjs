@@ -174,3 +174,36 @@ test("open menu is fully visible, not clipped by its tile", async () => {
   }
   await page.close();
 });
+
+async function layoutAt(width, height) {
+  const page = await browser.newPage({ viewport: { width, height } });
+  await page.goto(baseURL);
+  const box = (sel) => page.locator(sel).boundingBox();
+  const result = {
+    overflow: await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    ),
+    app: await box(".app"),
+    tiles: await box("#tiles"),
+    scene: await box("#scene"),
+    translation: await box("#translation"),
+    tileFont: await page.locator(".tile").first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
+  };
+  await page.close();
+  return result;
+}
+
+test("tablet: uses wider layout with larger tiles, no horizontal scroll", async () => {
+  const l = await layoutAt(820, 1180);
+  assert.equal(l.overflow, false);
+  assert.ok(l.app.width > 600, `app width ${l.app.width}`);
+  assert.ok(l.tileFont >= 18, `tile font ${l.tileFont}`);
+});
+
+test("desktop: tiles and illustration sit side by side", async () => {
+  const l = await layoutAt(1440, 900);
+  assert.equal(l.overflow, false);
+  assert.ok(l.app.width > 900, `app width ${l.app.width}`);
+  assert.ok(l.scene.x >= l.tiles.x + l.tiles.width, "scene right of tiles");
+  assert.ok(l.translation.x >= l.tiles.x + l.tiles.width, "translation right of tiles");
+});

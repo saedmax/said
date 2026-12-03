@@ -27,7 +27,8 @@ npm test
 ```
 
 They cover rendering, Arabic grammar, punctuation, keyboard use,
-saved progress, every word combination, and a 320px phone layout.
+saved progress, every word combination, and phone, tablet, and
+desktop layouts.
 
 ## How it's structured
 

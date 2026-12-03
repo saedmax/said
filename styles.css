@@ -324,3 +324,78 @@ button:focus-visible {
     transition: none !important;
   }
 }
+
+/* Tablet: roomier single column, larger touch targets. */
+@media (min-width: 768px) {
+  .app {
+    max-width: 720px;
+    padding: 32px 24px 48px;
+    gap: 20px;
+  }
+
+  .app-header h1 { font-size: 28px; }
+  .subtitle { font-size: 16px; }
+
+  .sentence-tabs button {
+    padding: 10px 18px;
+    font-size: 15px;
+  }
+
+  .card {
+    padding: 28px 24px;
+    gap: 22px;
+  }
+
+  .tiles { gap: 10px; }
+
+  .tile {
+    font-size: 19px;
+    padding: 12px 10px 12px 16px;
+  }
+
+  .tile-speak { padding: 12px; }
+  .punct { font-size: 19px; }
+  .options button.option-word { font-size: 17px; padding: 12px 16px; }
+  .preview { font-size: 17px; }
+  .scene { min-height: 180px; }
+  .scene-art { font-size: 72px; }
+  .translation { font-size: 21px; }
+  .icon-btn { padding: 12px; font-size: 15px; }
+  .hint { font-size: 13px; }
+}
+
+/* Desktop: builder on the left, picture and translation on the right. */
+@media (min-width: 1024px) {
+  .app {
+    max-width: 1120px;
+    padding: 40px 32px 56px;
+  }
+
+  .sentence-tabs {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+
+  .card {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    grid-template-areas:
+      "tiles       scene"
+      "preview     scene"
+      "status      translation"
+      "actions     translation";
+    grid-template-rows: auto auto 1fr auto;
+    column-gap: 32px;
+    row-gap: 20px;
+    padding: 32px;
+  }
+
+  #tiles { grid-area: tiles; }
+  #preview { grid-area: preview; }
+  #scene { grid-area: scene; min-height: 240px; }
+  #translation { grid-area: translation; align-self: start; }
+  #status { grid-area: status; align-self: start; }
+  .actions { grid-area: actions; align-self: end; }
+
+  .scene-art { font-size: 88px; }
+}
