@@ -56,3 +56,13 @@ Rule packs live in `.claude/rules/ecc/`:
 - `web/` — frontend style, design, performance rules
 
 Remove the `enabledPlugins` entry to disable ECC.
+
+## Video skill (/watch)
+
+This repo also enables the [claude-video](https://github.com/bradautomates/claude-video)
+plugin (`watch@claude-video`, MIT). In Claude Code, run `/watch <url or file>`
+to get timestamped frames and a transcript. Local mode needs `ffmpeg` and
+`yt-dlp`; an optional `GEMINI_API_KEY` in `~/.config/watch/.env` lets
+Gemini watch the video instead. Never commit that key.
+
+Remove the `watch@claude-video` entry to disable it.
