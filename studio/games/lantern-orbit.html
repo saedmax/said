@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>فانوس المدار</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;900&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;background:#071a2b;overflow:hidden;touch-action:none;user-select:none}
+body{font-family:Cairo,system-ui,sans-serif;color:#eaf6ff}
+canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;top:10px;inset-inline:12px;display:flex;justify-content:space-between;font-weight:900;font-size:20px;pointer-events:none}
+#ov{position:fixed;inset:0;display:grid;place-items:center;background:#071a2bcc;text-align:center;padding:20px}
+#ov[hidden]{display:none}
+#ov h1{font-size:clamp(34px,9vw,56px);margin:0;line-height:1.1;color:#ffd36b}
+#ov p{margin:8px 0 18px;font-size:17px;max-width:30ch}
+button{font:900 20px Cairo,system-ui,sans-serif;min-height:52px;padding:0 34px;border:0;border-radius:999px;background:#ffd36b;color:#132235;cursor:pointer;box-shadow:0 5px 0 #b8861c}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><span id="sc">0</span><span id="bs"></span></div>
+<div id="ov"><div>
+<h1>فانوس المدار</h1>
+<p id="msg">الفانوس يدور وحده. اضغط لتبديل المدار.<br>اجمع النجوم. تجنّب الشرار.</p>
+<button id="go">العب</button>
+</div></div>
+<script>
+{
+const cv=document.getElementById('c'),x=cv.getContext('2d');
+const scEl=document.getElementById('sc'),bsEl=document.getElementById('bs');
+const ov=document.getElementById('ov'),msg=document.getElementById('msg'),go=document.getElementById('go');
+let W=0,H=0,R=0,dpr=1;
+function fit(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;R=Math.min(W,H)*.34;cv.width=W*dpr;cv.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',fit);fit();
+
+const store={get(){try{return+localStorage.getItem('lo-best')||0}catch(e){return 0}},set(v){try{localStorage.setItem('lo-best',v)}catch(e){}}};
+let ac=null;
+function blip(f,d=.09,t='triangle'){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.type=t;o.frequency.value=f;g.gain.setValueAtTime(.09,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}
+
+const TAU=Math.PI*2;
+const S={run:false,a:0,ring:1,rr:1,score:0,t:0,objs:[],parts:[],spawn:0,flash:0};
+const sky=Array.from({length:70},()=>({x:Math.random(),y:Math.random(),r:Math.random()*1.5+.3,p:Math.random()*6}));
+bsEl.textContent='الأفضل '+store.get();
+
+function radius(ring){return ring?R:R*.62}
+function spd(){return 1.4+Math.min(S.t*.03,1.6)}
+function reset(){Object.assign(S,{run:true,a:-Math.PI/2,ring:1,rr:1,score:0,t:0,objs:[],parts:[],spawn:.8,flash:0});scEl.textContent=0}
+function ahead(){
+  // place new objects ahead of the lantern, never on top of it
+  const a=S.a+1.4+Math.random()*2.2,ring=Math.random()<.5?0:1;
+  const bad=Math.random()<.55+Math.min(S.t*.006,.2);
+  S.objs.push({a,ring,k:bad?'bad':'star',life:7});
+  if(bad&&Math.random()<.25)S.objs.push({a:a+.5,ring:1-ring,k:'star',life:7});
+}
+function flip(){if(!S.run)return;S.ring=1-S.ring;blip(S.ring?520:390)}
+function burst(px,py,col,n=12){for(let i=0;i<n;i++){const a=Math.random()*TAU,v=60+Math.random()*200;S.parts.push({x:px,y:py,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:.7,col})}}
+
+cv.addEventListener('pointerdown',e=>{e.preventDefault();flip()});
+addEventListener('keydown',e=>{if(e.key===' '||e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();S.run?flip():start()}else if(e.key==='Enter'&&!S.run)start()});
+
+function pos(a,ring){const r=radius(ring);return[W/2+Math.cos(a)*r,H/2+Math.sin(a)*r]}
+function step(dt){
+  S.t+=dt;S.a+=spd()*dt;S.rr+=(S.ring-S.rr)*Math.min(1,dt*16);
+  S.spawn-=dt;if(S.spawn<=0){ahead();S.spawn=Math.max(.38,1-S.t*.012)}
+  const lr=radius(0)+(radius(1)-radius(0))*S.rr,lx=W/2+Math.cos(S.a)*lr,ly=H/2+Math.sin(S.a)*lr;
+  for(const o of S.objs){
+    o.life-=dt;
+    const[ox,oy]=pos(o.a,o.ring);
+    if(Math.hypot(ox-lx,oy-ly)<22){
+      o.life=0;
+      if(o.k==='star'){S.score++;scEl.textContent=S.score;burst(ox,oy,'#ffd36b');blip(880)}
+      else{burst(lx,ly,'#ff6b4a',24);S.flash=.4;blip(120,.3,'sawtooth');end();return}
+    }
+  }
+  S.objs=S.objs.filter(o=>o.life>0&&S.a-o.a<TAU*.9);
+  for(const p of S.parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.l-=dt}
+  S.parts=S.parts.filter(p=>p.l>0);
+}
+
+function bg(ts){
+  const g=x.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*.7);g.addColorStop(0,'#16405f');g.addColorStop(1,'#050f1c');
+  x.fillStyle=g;x.fillRect(0,0,W,H);
+  for(const s of sky){x.globalAlpha=.4+.4*Math.sin(ts/700+s.p);x.fillStyle='#fff';x.beginPath();x.arc(s.x*W,s.y*H,s.r,0,TAU);x.fill()}
+  x.globalAlpha=1;
+  // crescent in the centre
+  x.fillStyle='#ffe7a3';x.beginPath();x.arc(W/2,H/2,R*.22,0,TAU);x.fill();
+  x.fillStyle='#16405f';x.beginPath();x.arc(W/2+R*.09,H/2-R*.05,R*.2,0,TAU);x.fill();
+  x.strokeStyle='#ffffff22';x.lineWidth=2;x.setLineDash([4,10]);
+  for(const r of[radius(0),radius(1)]){x.beginPath();x.arc(W/2,H/2,r,0,TAU);x.stroke()}
+  x.setLineDash([]);
+}
+function star(px,py,ts){
+  x.save();x.translate(px,py);x.rotate(ts/600);x.fillStyle='#ffd36b';x.shadowColor='#ffd36b';x.shadowBlur=14;
+  x.beginPath();for(let i=0;i<10;i++){const r=i%2?5:12,a=i*Math.PI/5;x.lineTo(Math.cos(a)*r,Math.sin(a)*r)}x.closePath();x.fill();x.restore();
+}
+function spark(px,py,ts){
+  x.save();x.translate(px,py);x.rotate(-ts/250);x.fillStyle='#ff6b4a';x.shadowColor='#ff3b1f';x.shadowBlur=16;
+  x.beginPath();for(let i=0;i<16;i++){const r=i%2?6:14,a=i*Math.PI/8;x.lineTo(Math.cos(a)*r,Math.sin(a)*r)}x.closePath();x.fill();
+  x.fillStyle='#fff3';x.beginPath();x.arc(0,0,4,0,TAU);x.fill();x.restore();
+}
+function lantern(){
+  const lr=radius(0)+(radius(1)-radius(0))*S.rr,lx=W/2+Math.cos(S.a)*lr,ly=H/2+Math.sin(S.a)*lr;
+  x.save();x.translate(lx,ly);
+  const glow=x.createRadialGradient(0,0,2,0,0,46);glow.addColorStop(0,'#ffcf6a88');glow.addColorStop(1,'#ffcf6a00');
+  x.fillStyle=glow;x.beginPath();x.arc(0,0,46,0,TAU);x.fill();
+  x.fillStyle='#c98a1c';x.beginPath();x.moveTo(-9,-14);x.lineTo(9,-14);x.lineTo(4,-20);x.lineTo(-4,-20);x.fill();
+  x.fillStyle='#ffe08a';x.beginPath();x.moveTo(-11,-12);x.lineTo(11,-12);x.lineTo(13,8);x.lineTo(-13,8);x.closePath();x.fill();
+  x.strokeStyle='#8a5a10';x.lineWidth=2;x.beginPath();x.moveTo(0,-12);x.lineTo(0,8);x.moveTo(-12,-2);x.lineTo(12,-2);x.stroke();
+  x.fillStyle='#c98a1c';x.fillRect(-14,8,28,5);x.beginPath();x.arc(0,-22,3,0,TAU);x.strokeStyle='#c98a1c';x.stroke();
+  x.restore();
+}
+function draw(ts){
+  bg(ts);
+  for(const o of S.objs){const[ox,oy]=pos(o.a,o.ring);x.globalAlpha=Math.min(1,o.life);o.k==='star'?star(ox,oy,ts):spark(ox,oy,ts)}
+  x.globalAlpha=1;
+  if(S.run||S.flash<=0)lantern();
+  for(const p of S.parts){x.globalAlpha=Math.max(0,p.l/.7);x.fillStyle=p.col;x.fillRect(p.x-3,p.y-3,6,6)}
+  x.globalAlpha=1;
+  if(S.flash>0){x.fillStyle='rgba(255,90,60,'+S.flash*.5+')';x.fillRect(0,0,W,H)}
+}
+
+let last=0;
+function loop(ts){const dt=Math.min(.033,(ts-last)/1000||0);last=ts;if(S.run)step(dt);else{for(const p of S.parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.l-=dt}S.flash=Math.max(0,S.flash-dt)}draw(ts);requestAnimationFrame(loop)}
+function start(){
+  try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){ac=null}
+  reset();ov.hidden=true;
+}
+function end(){
+  S.run=false;const best=Math.max(store.get(),S.score);store.set(best);bsEl.textContent='الأفضل '+best;
+  msg.innerHTML='';msg.append('نجومك: '+S.score,document.createElement('br'),'أفضل نتيجة: '+best);
+  go.textContent='مرة ثانية';setTimeout(()=>{ov.hidden=false;go.focus()},450);
+  try{parent.postMessage({game:'lantern-orbit',score:S.score},'*')}catch(e){}
+}
+go.addEventListener('click',start);
+document.addEventListener('visibilitychange',()=>{last=performance.now()});
+requestAnimationFrame(loop);
+window.__game=S;
+}
+</script>
+</body>
+</html>
