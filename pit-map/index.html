@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>خريطة الحفر</title>
+  <link rel="stylesheet" href="vendor/leaflet.css">
+  <link rel="stylesheet" href="pit-map.css">
+</head>
+<body>
+  <aside id="panel">
+    <h1>خريطة الحفر</h1>
+
+    <section class="stats" id="stats"></section>
+
+    <section>
+      <label class="row"><input type="checkbox" id="addMode" checked> وضع الإضافة (اضغط على الخريطة)</label>
+      <label>الحالة الافتراضية للحفرة الجديدة
+        <select id="defaultStatus"></select>
+      </label>
+    </section>
+
+    <section>
+      <label>بحث برقم الحفرة
+        <div class="row"><input type="number" id="searchNum" min="1" placeholder="مثال: 125"><button id="searchBtn">اذهب</button></div>
+      </label>
+      <div id="filters"></div>
+    </section>
+
+    <section>
+      <h2>الخريطة الأساسية</h2>
+      <label class="file">تحميل GeoJSON للمدينة (شوارع/أحياء)
+        <input type="file" id="baseFile" accept=".geojson,.json">
+      </label>
+      <label class="row"><input type="checkbox" id="onlineTiles"> خلفية OSM (تحتاج إنترنت)</label>
+    </section>
+
+    <section>
+      <h2>البيانات</h2>
+      <div class="grid">
+        <button id="exportGeo">تصدير GeoJSON</button>
+        <button id="exportCsv">تصدير CSV</button>
+        <label class="file btn">استيراد GeoJSON<input type="file" id="importFile" accept=".geojson,.json"></label>
+        <button id="demoBtn">تجربة 5000 نقطة</button>
+        <button id="clearBtn" class="danger">حذف الكل</button>
+      </div>
+    </section>
+  </aside>
+  <div id="map"></div>
+
+  <script src="vendor/leaflet.js"></script>
+  <script src="pit-map.js"></script>
+</body>
+</html>
