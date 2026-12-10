@@ -28,6 +28,23 @@
     </section>
 
     <section>
+      <h2>الموقع (GPS)</h2>
+      <div class="grid">
+        <button id="gpsBtn">موقعي</button>
+        <button id="gpsAddBtn">حفرة في موقعي</button>
+      </div>
+      <small id="gpsStatus"></small>
+    </section>
+
+    <section>
+      <h2>صورة القمر الصناعي</h2>
+      <label class="file">ملف MBTiles (بدون إنترنت)
+        <input type="file" id="imageryFile" accept=".mbtiles">
+      </label>
+      <small id="imageryStatus"></small>
+    </section>
+
+    <section>
       <h2>الخريطة الأساسية</h2>
       <label class="file">تحميل GeoJSON للمدينة (شوارع/أحياء)
         <input type="file" id="baseFile" accept=".geojson,.json">
@@ -49,6 +66,9 @@
   <div id="map"></div>
 
   <script src="vendor/leaflet.js"></script>
+  <script src="vendor/sql-wasm.js"></script>
+  <script src="vendor/sql-wasm-b64.js"></script>
   <script src="pit-map.js"></script>
+  <script src="pit-map-extras.js"></script>
 </body>
 </html>

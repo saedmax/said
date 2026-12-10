@@ -7,8 +7,8 @@
   const LABEL_MIN_ZOOM = 17;
   const MAX_LABELS = 800;
   const DEMO_COUNT = 5000;
-  const DEFAULT_CENTER = [24.7136, 46.6753];
-  const DEFAULT_ZOOM = 12;
+  const DEFAULT_CENTER = [19.6, 57.3]; // Al Wusta, Oman
+  const DEFAULT_ZOOM = 9;
 
   const STATUSES = [
     { id: 'new', name: 'جديدة', color: '#e53935' },
@@ -58,12 +58,12 @@
 
   // ---- Map ----
   const renderer = L.canvas({ padding: 0.5 });
-  const map = L.map('map', { preferCanvas: true, renderer }).setView(DEFAULT_CENTER, DEFAULT_ZOOM);
+  const map = L.map('map', { preferCanvas: true, renderer, maxZoom: 22 }).setView(DEFAULT_CENTER, DEFAULT_ZOOM);
   const pitLayer = L.layerGroup().addTo(map);
   const labelLayer = L.layerGroup().addTo(map);
   let baseLayer = null;
   const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19, attribution: '© OpenStreetMap'
+    maxZoom: 22, maxNativeZoom: 19, attribution: '© OpenStreetMap'
   });
 
   function markerStyle(pit) {
@@ -144,13 +144,12 @@
     refreshUi();
   }
 
-  // ---- Add on click ----
-  map.on('click', e => {
-    if (!$('addMode').checked) return;
+  // ---- Add pit ----
+  function addPitAt(latlng) {
     const pit = {
       num: nextNum(),
-      lat: +e.latlng.lat.toFixed(7),
-      lng: +e.latlng.lng.toFixed(7),
+      lat: +latlng.lat.toFixed(7),
+      lng: +latlng.lng.toFixed(7),
       status: $('defaultStatus').value,
       notes: '',
       created: today(),
@@ -160,6 +159,11 @@
     addMarker(pit);
     savePits();
     refreshUi();
+    return pit;
+  }
+
+  map.on('click', e => {
+    if ($('addMode').checked) addPitAt(e.latlng);
   });
 
   // ---- Number labels (only when zoomed in, only in view) ----
@@ -342,4 +346,6 @@
   }
   renderAll();
   fitPits();
+
+  window.pitMap = { map, addPitAt, openPopup };
 })();
