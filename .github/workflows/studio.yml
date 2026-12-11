@@ -1,0 +1,38 @@
+name: studio
+
+on:
+  push:
+    paths: ["studio/**", ".github/workflows/studio.yml"]
+  pull_request:
+    paths: ["studio/**", ".github/workflows/studio.yml"]
+
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest
+      - name: Physics, animation math, foot-lock core, C++ vs Python
+        run: python studio/tools/studio.py check
+      - name: Build PC package
+        run: python studio/tools/studio.py package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: studio-pc
+          path: dist/studio-pc.zip
+
+  blender:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"   # bpy 4.4 wheels are built for 3.11
+      - name: System libs bpy loads
+        run: sudo apt-get update && sudo apt-get install -y libxrender1 libxi6 libxkbcommon0 libsm6 libgl1 libxxf86vm1 libxfixes3
+      - run: pip install "numpy<2" bpy==4.4.0 pytest
+      - name: Foot lock end to end in real Blender
+        run: cd studio && python -m pytest blender/tests -v
