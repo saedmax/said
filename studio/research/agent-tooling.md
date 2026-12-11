@@ -53,3 +53,8 @@ async for m in query(prompt="Use the gamedev-tech-researcher agent: <question>",
 
 - Skill `ue-blender-mcp-setup`: one-shot Windows setup of the MCP servers above.
 - Scheduled weekly run of the tech researcher on "UE / Blender / MCP news".
+
+## 6. Studio team (added)
+
+Ten more agents (designer, Unreal programmer, QA, build/release, six Blender
+specialists) and five skills. See `studio/team/ROSTER.md`.
