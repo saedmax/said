@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مختبر فيزياء الكورة</title>
+<meta name="claude:search" content="Interactive football ball physics lab. Kick a ball with speed, angle and spin, watch its flight, bounces, roll and deflections off a player in a side view and a top view, with live speed, spin and height readouts and a contact log. Like a ball-flight tracker or a physics sandbox for a football game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a broadcast ball-tracking screen, calm and exact.
+   IDEA: the TV ball tracker that draws the shot's path over the pitch.
+   PICTURE: two live pitch views (side and top) with the ball trail, predicted path and player capsules.
+   COLOUR and TYPE: pitch green field, chalk white lines, one tracker yellow accent; Cairo.
+   LAYOUT: views first and large, readouts strip, controls below, contact log last. */
+:root{color-scheme:light dark;--bg:light-dark(#f3f5f1,#0d1a12);--ink:light-dark(#0f1a12,#e9f1ea);--mut:light-dark(#4d5e52,#9db3a3);--pitch:#1f6b39;--pitch2:#1a5e32;--chalk:#f4f7f2;--acc:#ffd23f;--hot:#ff5a3c;--card:light-dark(#ffffff,#13241a);--line:light-dark(#d6ddd5,#24382b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Cairo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(16px,3vw,36px) max(4vw,14px);max-width:1240px;margin:auto}
+h1{font-size:clamp(26px,4vw,40px);line-height:1.05;margin:0 0 4px;text-wrap:balance}
+.sub{color:var(--mut);margin:0 0 14px}
+.views{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.fig{position:relative;border-radius:10px;overflow:hidden;background:var(--pitch)}
+.fig canvas{display:block;width:100%;height:100%}
+#side{height:clamp(200px,30vw,300px)}#top{height:clamp(200px,28vw,290px);cursor:crosshair}
+.tag{position:absolute;top:8px;inset-inline-start:10px;color:var(--chalk);font-size:13px;background:#0006;padding:2px 8px;border-radius:6px;pointer-events:none}
+.read{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:12px 0}
+.read div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.read b{display:block;font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums;direction:ltr;text-align:start}
+.read span{font-size:13px;color:var(--mut)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+button{font:600 15px Cairo,sans-serif;min-height:44px;padding:6px 14px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.on,button.go{background:var(--acc);color:#1a1400;border-color:#c9a400}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:6px 22px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px}
+label{display:grid;grid-template-columns:6.2em minmax(0,1fr) 4.6em;align-items:center;gap:8px;font-size:14px}
+label output{direction:ltr;text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--pitch);height:44px}
+.chk{display:flex;align-items:center;gap:6px;font-size:14px;min-height:44px}
+.chk input{width:20px;height:20px;accent-color:var(--pitch)}
+h2{font-size:20px;margin:18px 0 6px}
+table{width:100%;border-collapse:collapse;font-size:14px;background:var(--card);border-radius:10px;overflow:hidden}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:start}
+td.n{direction:ltr;text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
+.note{font-size:13px;color:var(--mut)}
+@media(max-width:600px){label{grid-template-columns:6em minmax(0,1fr) 4.2em}.read b{font-size:21px}}
+</style>
+</head>
+<body>
+<div class="band">
+<h1>مختبر فيزياء الكورة</h1>
+<p class="sub">اختر لقطة أو عدّل القوة والدوران، وشوف مسار الكورة وارتدادها وتصادمها مع اللاعب. انقر على المنظر العلوي لنقل اللاعب.</p>
+<div class="views">
+ <div class="fig" id="side"><canvas id="cs"></canvas><span class="tag">منظر جانبي (الارتفاع مكبّر)</span></div>
+ <div class="fig" id="top"><canvas id="ct"></canvas><span class="tag">منظر علوي (انقر لنقل اللاعب)</span></div>
+</div>
+<div class="read">
+ <div><b id="rSpd">0</b><span>السرعة كم/س</span></div>
+ <div><b id="rSpin">0</b><span>الدوران rpm</span></div>
+ <div><b id="rH">0</b><span>الارتفاع م</span></div>
+ <div><b id="rD">0</b><span>المسافة م</span></div>
+ <div><b id="rApex">0</b><span>أعلى نقطة م</span></div>
+ <div><b id="rState">—</b><span>الحالة</span></div>
+</div>
+<div class="row" id="presets"></div>
+<div class="row">
+ <button class="go" id="bKick">اركل ▶</button>
+ <button id="bPause">إيقاف مؤقت</button>
+ <button id="bStep">خطوة</button>
+ <button id="bSlow">بطيء ×0.25</button>
+</div>
+<div class="ctl">
+ <label>السرعة<input type="range" id="sSpd" min="2" max="36" step="0.5" value="28"><output id="oSpd"></output></label>
+ <label>الزاوية للأعلى<input type="range" id="sEl" min="0" max="60" step="1" value="18"><output id="oEl"></output></label>
+ <label>الاتجاه<input type="range" id="sAz" min="-30" max="30" step="1" value="0"><output id="oAz"></output></label>
+ <label>دوران خلفي/أمامي<input type="range" id="sTop" min="-80" max="80" step="1" value="-10"><output id="oTop"></output></label>
+ <label>دوران جانبي (لف)<input type="range" id="sSide" min="-80" max="80" step="1" value="0"><output id="oSide"></output></label>
+ <label>سرعة اللاعب<input type="range" id="sPv" min="-6" max="6" step="0.5" value="0"><output id="oPv"></output></label>
+ <span class="chk"><input type="checkbox" id="cDrag" checked> مقاومة الهواء</span>
+ <span class="chk"><input type="checkbox" id="cMag" checked> تأثير ماغنوس (اللف)</span>
+ <span class="chk"><input type="checkbox" id="cPlayer" checked> لاعب في الملعب</span>
+ <span class="chk"><input type="checkbox" id="cPred" checked> المسار المتوقع</span>
+</div>
+<h2>سجل التصادمات</h2>
+<div class="scroll"><table><thead><tr><th>الوقت</th><th>مع</th><th>قبل كم/س</th><th>بعد كم/س</th><th>الدفعة N·s</th></tr></thead><tbody id="log"><tr><td colspan="5" class="note">لا تصادم بعد. اركل الكورة.</td></tr></tbody></table></div>
+<p class="note">نفس الخوارزمية في ballphys.py (مرجع مع 22 اختبار) وفي كود Unreal C++. الوحدات بالمتر والثانية. دوران سالب حول المحور الجانبي = دوران خلفي يرفع الكورة.</p>
+</div>
+<script>
+{
+// ---------------- physics (port of ballphys.py) ----------------
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],
+dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],
+len=a=>Math.sqrt(dot(a,a)),norm=a=>{const l=len(a);return l<1e-9?[0,0,0]:mul(a,1/l)},lerp=(a,b,t)=>add(a,mul(sub(b,a),t)),
+clamp=(x,l,h)=>x<l?l:x>h?h:x,smooth=(e0,e1,x)=>{const t=clamp((x-e0)/(e1-e0),0,1);return t*t*(3-2*t)};
+const UP=[0,0,1],Z=[0,0,0];
+const P={m:.43,r:.11,g:9.81,rho:1.2,cdLo:.45,cdHi:.25,cv0:10,cv1:14,mk:1,clMax:.35,tauAir:7,eLo:.7,eHi:.5,eV:20,mu:.55,impMu:.85,rollMu:.08,rollLin:.1,tauZ:.6,bounceMin:.6,sleepV:.03,maxTravel:.04,maxSub:64};
+P.A=Math.PI*P.r*P.r;P.I=2/3*P.m*P.r*P.r;
+const MAT={foot:[.6,.5],leg:[.45,.4],body:[.3,.4],head:[.55,.4],arm:[.35,.4]};
+const NAMES={ground:'الأرض',foot:'القدم',leg:'الساق',body:'الجسم/الصدر',head:'الرأس',arm:'اليد ⚠'};
+const opt={drag:true,mag:true};
+function airAcc(v,w){const s=len(v);if(s<1e-6)return Z;const q=.5*P.rho*P.A*s*s;let a=Z;
+ if(opt.drag){const cd=P.cdLo+(P.cdHi-P.cdLo)*smooth(P.cv0,P.cv1,s);a=mul(v,-q*cd/(s*P.m));}
+ const wm=len(w);if(opt.mag&&wm>1e-6){const cl=Math.min(P.mk*P.r*wm/s,P.clMax);a=add(a,mul(norm(cross(w,v)),q*cl/P.m));}return a}
+function contact(v,w,n,sv,e,mu,oim=0){const r=mul(n,-P.r),rel=sub(add(v,cross(w,r)),sv),vn=dot(rel,n);if(vn>=0)return[v,w,0];
+ const im=1/P.m,jn=-(1+e)*vn/(im+oim);let v2=add(v,mul(n,jn*im));const rt=sub(rel,mul(n,vn)),sl=len(rt);
+ if(sl>1e-6){const kt=im+P.r*P.r/P.I+oim,jt=Math.min(mu*jn,sl/kt),J=mul(rt,-jt/sl);v2=add(v2,mul(J,im));w=add(w,mul(cross(r,J),1/P.I));}return[v2,w,jn]}
+function closest(a,b,p){const ab=sub(b,a),d=dot(ab,ab),t=d<1e-12?0:clamp(dot(sub(p,a),ab)/d,0,1);return[add(a,mul(ab,t)),t]}
+class Sim{constructor(s){this.s=s;this.t=0;this.log=[];this.cd={}}
+ kick(v,w){Object.assign(this.s,{v,w,gr:false,sl:false})}
+ kickFoot(fv,off,fm=1.5){const n=norm(mul(off,-1)),vi=len(this.s.v);const[v,w,j]=contact(this.s.v,this.s.w,n,fv,.6,.5,1/fm);Object.assign(this.s,{v,w,gr:false,sl:false});this.log.push({t:this.t,part:'foot',vi,vo:len(v),j})}
+ step(dt,caps=[]){const ms=caps.reduce((m,c)=>Math.max(m,len(c.va),len(c.vb)),0);if(this.s.sl&&!caps.length){this.t+=dt;return}
+  const n=clamp(Math.ceil((len(this.s.v)+ms)*dt/P.maxTravel),1,P.maxSub),h=dt/n;
+  for(let i=0;i<n;i++){const k=h*(i+1)-dt;this.sub(h,caps.map(c=>({...c,a:add(c.a,mul(c.va,k)),b:add(c.b,mul(c.vb,k))})))}}
+ sub(h,caps){let{p,v,w,gr}=this.s;const rz=P.r;let og=gr&&p[2]<=rz+1e-4;
+  let a=add(airAcc(v,w),[0,0,-P.g]);if(og)a=[a[0],a[1],0];v=add(v,mul(a,h));
+  if(!og)w=mul(w,Math.exp(-h/P.tauAir));else[v,w]=this.roll(v,w,h);p=add(p,mul(v,h));
+  if(p[2]<rz){p=[p[0],p[1],rz];const imp=-v[2];if(imp>P.bounceMin){const e=P.eLo+(P.eHi-P.eLo)*clamp(imp/P.eV,0,1),vi=len(v);let j;[v,w,j]=contact(v,w,UP,Z,e,P.impMu);this.log.push({t:this.t,part:'ground',vi,vo:len(v),j,p:[...p]});og=false}else{v=[v[0],v[1],0];og=true}}
+  else if(p[2]>rz+1e-3)og=false;
+  for(const c of caps){const[q,t]=closest(c.a,c.b,p),d=sub(p,q),dist=len(d),md=c.r+P.r;if(dist>=md)continue;
+   const sv=lerp(c.va,c.vb,t),nr=dist>1e-6?norm(d):UP;p=add(q,mul(nr,md));const[e,mu]=MAT[c.part]||MAT.body,vi=len(v);let j;[v,w,j]=contact(v,w,nr,sv,e,mu,c.im||0);
+   if(j>0){const key=c.part;if(this.t-(this.cd[key]??-1)>.1)this.log.push({t:this.t,part:c.part,vi,vo:len(v),j,p:[...p]});this.cd[key]=this.t;og=og&&p[2]<=rz+1e-4}}
+  const sl=og&&len(v)<P.sleepV&&!caps.length;if(sl){v=Z;w=Z}this.s={p,v,w,gr:og,sl};this.t+=h}
+ roll(v,w,h){const r=mul(UP,-P.r);let s=add(v,cross(w,r));s=[s[0],s[1],0];const sl=len(s),kt=1/P.m+P.r*P.r/P.I;
+  if(sl>1e-3){const jt=Math.min(P.mu*P.m*P.g*h,sl/kt),J=mul(s,-jt/sl);v=add(v,mul(J,1/P.m));w=add(w,mul(cross(r,J),1/P.I))}
+  else w=add(mul(cross(UP,v),1/P.r),[0,0,w[2]]);
+  const sp=Math.hypot(v[0],v[1]);if(sp>1e-6){const f=Math.max(sp-(P.rollMu*P.g+P.rollLin*sp)*h,0)/sp;v=[v[0]*f,v[1]*f,v[2]];if(sl<=1e-3)w=[w[0]*f,w[1]*f,w[2]]}
+  return[v,[w[0],w[1],w[2]*Math.exp(-h/P.tauZ)]]}
+ predict(T,dt=1/60){const g=new Sim({...this.s});g.t=this.t;const pts=[g.s.p];for(let t=0;t<T&&!g.s.sl;t+=dt){g.step(dt);pts.push(g.s.p)}return pts}}
+function playerCaps(pos,yaw,vel,lift=0,fv=null){const c=Math.cos(yaw),s=Math.sin(yaw),at=(f,sd,z)=>[pos[0]+c*f-s*sd,pos[1]+s*f+c*sd,pos[2]+z];fv=fv||vel;
+ const C=(a,b,r,part,va=vel,vb=vel)=>({a,b,r,part,va,vb});
+ return[C(at(0,0,1),at(0,0,1.45),.17,'body'),C(at(0,0,1.65),at(0,0,1.65),.11,'head'),C(at(0,.1,.5),at(0,.1,.95),.08,'leg'),C(at(0,-.1,.5),at(0,-.1,.95),.08,'leg'),
+ C(at(0,.1,.1),at(0,.1,.5),.06,'leg'),C(at(.05+lift,-.1,.06+lift*.5),at(0,-.1,.5),.06,'leg',fv,vel),C(at(0,.1,.05),at(.2,.1,.05),.05,'foot'),
+ C(at(lift,-.1,.05+lift*.5),at(.2+lift,-.1,.05+lift*.5),.05,'foot',fv,fv),C(at(0,.24,1.42),at(0,.26,.95),.05,'arm'),C(at(0,-.24,1.42),at(0,-.26,.95),.05,'arm')]}
+
+// ---------------- scene ----------------
+const $=id=>document.getElementById(id);
+const S={sim:null,trail:[],player:{p:[22,0,0],yaw:Math.PI,v:0},run:true,slow:false,apex:0,start:[0,0,.11],foot:null};
+const PRE=[
+ {n:'تسديدة قوية',spd:30,el:14,az:0,top:-8,side:0,pl:false},
+ {n:'كورة ملفوفة',spd:26,el:14,az:12,top:-5,side:-45,pl:false},
+ {n:'لوب بدوران خلفي',spd:17,el:42,az:0,top:-60,side:0,pl:false},
+ {n:'دوران أمامي (دِب)',spd:27,el:20,az:0,top:60,side:0,pl:false},
+ {n:'ترتد من صدر لاعب',spd:22,el:6,az:0,top:0,side:0,pl:true,px:12,py:0},
+ {n:'تحتك بالجنب',spd:20,el:9,az:0,top:0,side:0,pl:true,px:9,py:.2},
+ {n:'تصد بساق',spd:25,el:0,az:0,top:0,side:0,pl:true,px:10,py:.1},
+ {n:'لاعب يجري على الكورة',nk:true,spd:2,el:0,az:0,top:0,side:0,pl:true,px:-1.2,py:.1,pv:5},
+ {n:'ركلة بالقدم خارج المركز',foot:true,pl:false},
+ {n:'سقوط من 3 م',drop:3,pl:false}];
+$('presets').innerHTML=PRE.map((p,i)=>`<button data-i="${i}">${p.n}</button>`).join('');
+const sl=['Spd','El','Az','Top','Side','Pv'],fmt={Spd:v=>`${v} m/s`,El:v=>`${v}°`,Az:v=>`${v}°`,Top:v=>`${v} r/s`,Side:v=>`${v} r/s`,Pv:v=>`${v} m/s`};
+const val=k=>+$('s'+k).value;const syncOut=()=>sl.forEach(k=>$('o'+k).textContent=fmt[k](val(k)));
+function caps(){if(!$('cPlayer').checked)return[];const pl=S.player,vel=[Math.cos(pl.yaw)*pl.v,Math.sin(pl.yaw)*pl.v,0];return playerCaps(pl.p,pl.yaw,vel)}
+function reset(kick=true,pre=null){opt.drag=$('cDrag').checked;opt.mag=$('cMag').checked;
+ const st={p:[...S.start],v:Z,w:Z,gr:true,sl:false};S.sim=new Sim(st);S.trail=[st.p];S.apex=0;
+ if(pre&&pre.drop){S.sim.s={p:[0,0,pre.drop],v:Z,w:Z,gr:false,sl:false}}
+ else if(pre&&pre.foot){S.sim.kickFoot([18,-3,3],[-.09,.06,-.03])}
+ else if(kick&&!(pre&&pre.nk)){const sp=val('Spd'),el=val('El')*Math.PI/180,az=val('Az')*Math.PI/180;
+  S.sim.kick([sp*Math.cos(el)*Math.cos(az),sp*Math.cos(el)*Math.sin(az),sp*Math.sin(el)],[-Math.sin(az)*val('Top'),Math.cos(az)*val('Top'),val('Side')])}
+ S.player.v=val('Pv');renderLog()}
+$('presets').onclick=e=>{const b=e.target.closest('button');if(!b)return;const p=PRE[+b.dataset.i];
+ for(const k of['spd','el','az','top','side'])if(p[k]!==undefined)$('s'+k[0].toUpperCase()+k.slice(1)).value=p[k];
+ $('sPv').value=p.pv||0;$('cPlayer').checked=!!p.pl;if(p.pl)S.player.p=[p.px,p.py,0];if(p.pv){S.player.yaw=0}else S.player.yaw=Math.PI;
+ [...$('presets').children].forEach(x=>x.classList.toggle('on',x===b));syncOut();S.run=true;$('bPause').textContent='إيقاف مؤقت';reset(true,p)};
+$('bKick').onclick=()=>{S.run=true;$('bPause').textContent='إيقاف مؤقت';reset(true)};
+$('bPause').onclick=()=>{S.run=!S.run;$('bPause').textContent=S.run?'إيقاف مؤقت':'تشغيل'};
+$('bStep').onclick=()=>{S.run=false;$('bPause').textContent='تشغيل';tick(1/60)};
+$('bSlow').onclick=()=>{S.slow=!S.slow;$('bSlow').classList.toggle('on',S.slow)};
+sl.forEach(k=>$('s'+k).addEventListener('input',()=>{syncOut();if(k==='Pv')S.player.v=val('Pv')}));
+['cDrag','cMag'].forEach(k=>$(k).onchange=()=>reset(true));
+$('top').addEventListener('click',e=>{const r=$('ct').getBoundingClientRect(),[x,y]=VT.inv(e.clientX-r.left,e.clientY-r.top);S.player.p=[x,y,0];$('cPlayer').checked=true;S.player.yaw=x>S.sim.s.p[0]?Math.PI:0;reset(true)});
+function renderLog(){const L=S.sim.log.slice(-12).reverse();$('log').innerHTML=L.length?L.map(c=>`<tr><td class="n">${c.t.toFixed(2)} s</td><td>${NAMES[c.part]||c.part}</td><td class="n">${(c.vi*3.6).toFixed(0)}</td><td class="n">${(c.vo*3.6).toFixed(0)}</td><td class="n">${c.j.toFixed(2)}</td></tr>`).join(''):'<tr><td colspan="5" class="note">لا تصادم بعد. اركل الكورة.</td></tr>'}
+
+// ---------------- drawing ----------------
+const VS={x0:-3,x1:60,z1:10},VT={x0:-3,x1:60,y1:16};
+function fit(cv){const d=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;if(cv.width!==w*d||cv.height!==h*d){cv.width=w*d;cv.height=h*d}const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);return[c,w,h]}
+function drawSide(){const[c,W,H]=fit($('cs')),sx=W/(VS.x1-VS.x0),sz=(H-24)/VS.z1,gy=H-18,X=x=>(x-VS.x0)*sx,Y=z=>gy-z*sz;
+ c.fillStyle='#2a7fb8';c.fillRect(0,0,W,H);const gr=c.createLinearGradient(0,0,0,gy);gr.addColorStop(0,'#5fb3e6');gr.addColorStop(1,'#bfe3f5');c.fillStyle=gr;c.fillRect(0,0,W,gy);
+ c.fillStyle='#1f6b39';c.fillRect(0,gy,W,H-gy);c.strokeStyle='#ffffff55';c.lineWidth=1;c.fillStyle='#0f1a12aa';c.font='12px Cairo';c.direction='ltr';c.textAlign='left';
+ for(let x=0;x<=VS.x1;x+=10){c.beginPath();c.moveTo(X(x),gy);c.lineTo(X(x),gy+5);c.stroke();c.fillStyle='#f4f7f2';c.fillText(x+' m',X(x)+3,H-3)}
+ for(let z=2;z<VS.z1;z+=2){c.strokeStyle='#ffffff40';c.beginPath();c.moveTo(0,Y(z));c.lineTo(W,Y(z));c.stroke();c.fillStyle='#0f1a1299';c.fillText(z+' m',4,Y(z)-2)}
+ c.strokeStyle='#ffffffcc';c.lineWidth=3;c.beginPath();c.moveTo(X(40),gy);c.lineTo(X(40),Y(2.44));c.lineTo(X(40)+12,Y(2.44));c.stroke();
+ for(const cp of caps())capsule(c,X(cp.a[0]),Y(cp.a[2]),X(cp.b[0]),Y(cp.b[2]),cp.r*sz,cp.part);
+ path(c,S.trail,p=>[X(p[0]),Y(p[2])],'#ffd23f',3);if($('cPred').checked)path(c,S.sim.predict(6),p=>[X(p[0]),Y(p[2])],'#ffffffb0',2,[6,6]);
+ for(const k of S.sim.log)if(k.p){c.fillStyle=k.part==='ground'?'#fff':'#ff5a3c';c.beginPath();c.arc(X(k.p[0]),Y(k.p[2]-P.r),3.5,0,7);c.fill()}
+ ball(c,X(S.sim.s.p[0]),Y(S.sim.s.p[2]),Math.max(P.r*sz,4),S.sim.s,'y')}
+function drawTop(){const[c,W,H]=fit($('ct')),sx=W/(VT.x1-VT.x0),sy=Math.min(sx,H/(2*VT.y1)),cy=H/2,X=x=>(x-VT.x0)*sx,Y=y=>cy-y*sy;
+ VT.inv=(px,py)=>[px/sx+VT.x0,(cy-py)/sy];
+ for(let i=0;i<14;i++){c.fillStyle=i%2?'#1f6b39':'#1a5e32';c.fillRect(X(i*5-3),0,5*sx,H)}
+ c.strokeStyle='#f4f7f2cc';c.lineWidth=2;c.strokeRect(X(40),Y(20.16),X(56.5)-X(40),Y(-20.16)-Y(20.16));c.strokeRect(X(40),Y(9.16),X(45.5)-X(40),Y(-9.16)-Y(9.16));
+ c.lineWidth=5;c.beginPath();c.moveTo(X(40),Y(3.66));c.lineTo(X(40),Y(-3.66));c.stroke();c.lineWidth=1;c.fillStyle='#f4f7f2';c.font='12px Cairo';c.direction='rtl';c.textAlign='right';c.fillText('المرمى 40 م',X(40)+6,Y(3.66)-4);
+ c.beginPath();c.arc(X(0),Y(0),4,0,7);c.fill();
+ for(const cp of caps())capsule(c,X(cp.a[0]),Y(cp.a[1]),X(cp.b[0]),Y(cp.b[1]),cp.r*sy,cp.part);
+ path(c,S.trail,p=>[X(p[0]),Y(p[1])],'#ffd23f',3);if($('cPred').checked)path(c,S.sim.predict(6),p=>[X(p[0]),Y(p[1])],'#ffffffb0',2,[6,6]);
+ for(const k of S.sim.log)if(k.p){c.fillStyle=k.part==='ground'?'#fff':'#ff5a3c';c.beginPath();c.arc(X(k.p[0]),Y(k.p[1]),3.5,0,7);c.fill()}
+ const s=S.sim.s;c.fillStyle='#0005';c.beginPath();c.ellipse(X(s.p[0])+s.p[2]*2,Y(s.p[1])+s.p[2]*2,Math.max(P.r*sy,4),Math.max(P.r*sy,4)*.7,0,0,7);c.fill();
+ ball(c,X(s.p[0]),Y(s.p[1]),Math.max(P.r*sy*(1+s.p[2]*.04),4),s,'z')}
+function capsule(c,x1,y1,x2,y2,r,part){c.strokeStyle=part==='arm'?'#ff9a7a':part==='foot'?'#e8f0ff':'#2c5ea8';c.lineCap='round';c.lineWidth=Math.max(2*r,3);c.beginPath();c.moveTo(x1,y1);c.lineTo(x2+.01,y2);c.stroke()}
+function path(c,pts,f,col,w,dash=[]){if(pts.length<2)return;c.strokeStyle=col;c.lineWidth=w;c.setLineDash(dash);c.beginPath();pts.forEach((p,i)=>{const[x,y]=f(p);i?c.lineTo(x,y):c.moveTo(x,y)});c.stroke();c.setLineDash([])}
+function ball(c,x,y,r,s,ax){c.fillStyle='#fff';c.strokeStyle='#111';c.lineWidth=1.5;c.beginPath();c.arc(x,y,r,0,7);c.fill();c.stroke();
+ const w=len(s.w);if(w>1){c.strokeStyle='#ff5a3c';c.lineWidth=2;const a=(S.sim.t*w)%(2*Math.PI);c.beginPath();c.arc(x,y,r+5,a,a+Math.min(w/40,1)*4);c.stroke()}}
+function tick(dt){S.sim.step(dt,caps());if(S.player.v){S.player.p=add(S.player.p,[Math.cos(S.player.yaw)*S.player.v*dt,Math.sin(S.player.yaw)*S.player.v*dt,0])}
+ const p=S.sim.s.p;S.trail.push(p);if(S.trail.length>3000)S.trail.shift();S.apex=Math.max(S.apex,p[2]-P.r);
+ if(S.sim.log.length!==S.logN){S.logN=S.sim.log.length;renderLog()}}
+function hud(){const s=S.sim.s;$('rSpd').textContent=(len(s.v)*3.6).toFixed(0);$('rSpin').textContent=(len(s.w)*60/(2*Math.PI)).toFixed(0);
+ $('rH').textContent=(s.p[2]-P.r).toFixed(2);$('rD').textContent=Math.hypot(s.p[0],s.p[1]).toFixed(1);$('rApex').textContent=S.apex.toFixed(2);
+ $('rState').textContent=s.sl?'واقفة':s.gr?'تتدحرج':'في الهواء'}
+let last=performance.now();
+function frame(now){const real=Math.min((now-last)/1000,.05);last=now;if(S.run){const dt=real*(S.slow?.25:1);tick(dt)}drawSide();drawTop();hud();requestAnimationFrame(frame)}
+syncOut();reset(true,PRE[0]);$('presets').children[0].classList.add('on');requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
