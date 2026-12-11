@@ -4,6 +4,7 @@
     python studio/tools/studio.py check            run every offline test suite
     python studio/tools/studio.py package [OUT]    build the PC deploy zip (default dist/studio-pc.zip)
     python studio/tools/studio.py preview [OUT]    regenerate the moves preview JSON
+    python studio/tools/studio.py catalog [DIR]    lint clips; write FB_ClipEvents.csv, fb_clips.json, FB_PassTable.csv
 
 `check` runs: ball physics (pytest), C++ core vs Python (g++), animation pose
 math, foot-lock core, and the Blender foot-lock end to end when bpy is importable
@@ -28,6 +29,7 @@ PACKAGE = [
     ("Scripts/", "football-anim/author_football_anims.py"),
     ("Scripts/", "football-anim/football_poses.py"),
     ("Scripts/", "football-anim/ue_fbx_roundtrip.py"),
+    ("Scripts/", "football-anim/ue_import_data_tables.py"),
     ("Scripts/blender/", "blender/foot_lock.py"),
     ("Scripts/blender/", "blender/foot_lock_core.py"),
     ("Scripts/blender/", "blender/rigs.py"),
@@ -78,6 +80,27 @@ def _iter_files(src):
             yield full, os.path.join(base, os.path.relpath(full, src)).replace(os.sep, "/")
 
 
+def _generated_data(scratch_parent):
+    """Yield (zip path, bytes) for the CSV/JSON files tools generate from source data."""
+    for sub in ("football-anim", "football-physics"):
+        p = os.path.join(STUDIO, sub)
+        if p not in sys.path:
+            sys.path.insert(0, p)
+    import clip_catalog
+    import kick_table
+    problems = clip_catalog.lint()
+    if problems:
+        raise SystemExit("clip lint failed:\n" + "\n".join(problems))
+    tmp = os.path.join(scratch_parent, "_generated")
+    try:
+        paths = list(clip_catalog.write(tmp)) + [kick_table.write(tmp)]
+        for path in paths:
+            with open(path, "rb") as fh:
+                yield "Data/" + os.path.basename(path), fh.read()
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def cmd_package(args):
     out = os.path.abspath(args.out or os.path.join(REPO, "dist", "studio-pc.zip"))
     os.makedirs(os.path.dirname(out), exist_ok=True)
@@ -92,6 +115,9 @@ def cmd_package(args):
                 data = open(full, "rb").read()
                 z.writestr(arc, data)
                 manifest.append("%s  %s" % (hashlib.sha256(data).hexdigest(), arc))
+        for arc, data in _generated_data(os.path.dirname(out)):
+            z.writestr(arc, data)
+            manifest.append("%s  %s" % (hashlib.sha256(data).hexdigest(), arc))
         stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
         z.writestr("MANIFEST.txt", "studio package built %s\n%s\n" % (stamp, "\n".join(manifest)))
     print("wrote %s (%d files)" % (out, len(manifest)))
@@ -104,6 +130,17 @@ def cmd_preview(args):
     return subprocess.call([sys.executable, os.path.join(STUDIO, "football-anim", "moves_preview_gen.py"), out])
 
 
+def cmd_catalog(args):
+    out = os.path.abspath(args.out or os.path.join(REPO, "dist", "data"))
+    os.makedirs(out, exist_ok=True)
+    for arc, data in _generated_data(out):
+        path = os.path.join(out, os.path.basename(arc))
+        with open(path, "wb") as fh:
+            fh.write(data)
+        print("wrote", path)
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="studio.py", description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -114,6 +151,9 @@ def main(argv=None):
     p = sub.add_parser("preview", help="regenerate moves preview JSON")
     p.add_argument("out", nargs="?")
     p.set_defaults(fn=cmd_preview)
+    p = sub.add_parser("catalog", help="lint clips, write the DataTable CSVs")
+    p.add_argument("out", nargs="?")
+    p.set_defaults(fn=cmd_catalog)
     a = ap.parse_args(argv)
     return a.fn(a)
 

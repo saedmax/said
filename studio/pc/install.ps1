@@ -6,7 +6,7 @@
   powershell -ExecutionPolicy Bypass -File install.ps1
   powershell -ExecutionPolicy Bypass -File install.ps1 -Project "D:\AI-Game-Studio-UE\WaterBalloonUE2_Football" -WithPlugin
 
-  Scripts\  -> <Project>\Scripts\        (always)
+  Scripts\, Data\ -> <Project>\Scripts\, <Project>\Data\ (always)
   Plugins\  -> <Project>\Plugins\        (only with -WithPlugin; source only, rebuild afterwards)
   Replaced files go to <Project>\Saved\StudioBackup\<timestamp>\ first.
 #>
@@ -21,7 +21,7 @@ if (-not (Test-Path (Join-Path $Project "*.uproject"))) { throw "No .uproject in
 
 $stamp = Get-Date -Format "yyyyMMdd_HHmmss"
 $backup = Join-Path $Project "Saved\StudioBackup\$stamp"
-$parts = @("Scripts")
+$parts = @("Scripts", "Data")
 if ($WithPlugin) {
     if (Get-Process UnrealEditor -ErrorAction SilentlyContinue) {
         Write-Warning "Unreal Editor is running. Plugin source will be copied, but rebuild only after closing it."

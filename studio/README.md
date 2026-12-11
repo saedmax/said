@@ -10,7 +10,7 @@ Sentence Builder web app.)
 | `football-anim/` | Unreal editor Python that authors the `A_FB_*` football clips from pose data (`football_poses.py`), the FBX round trip to Blender (`ue_fbx_roundtrip.py`), design notes and the gameplay wiring spec. |
 | `blender/` | Reusable Blender tools. `foot_lock.py` removes foot sliding from any FBX clip (UE5, Mixamo or Rigify rig). |
 | `pc/` | PowerShell for the Windows PC: `install.ps1` (copy into the project with backup) and `foot_lock_pipeline.ps1` (Unreal → Blender → Unreal in one command). |
-| `tools/studio.py` | One entry point: `check`, `package`, `preview`. |
+| `tools/studio.py` | One entry point: `check`, `package`, `preview`, `catalog`. |
 
 ## Daily use
 
@@ -18,7 +18,26 @@ Sentence Builder web app.)
 python studio/tools/studio.py check      # all offline tests (+ C++ check if g++ exists)
 python studio/tools/studio.py package    # dist/studio-pc.zip for the PC
 python studio/tools/studio.py preview    # dist/moves_preview.json (data for the moves preview page)
+python studio/tools/studio.py catalog    # dist/data/*.csv: gameplay DataTables (below)
 ```
+
+## Gameplay data from one source
+
+Timings and kick strengths used to be typed into Blueprints by hand (0.333 s, 1300 cm/s...).
+Now they are generated and shipped in the package under `Data/`:
+
+| File | Made by | What gameplay reads from it |
+|---|---|---|
+| `FB_ClipEvents.csv` | `football-anim/clip_catalog.py` from `football_poses.CLIPS` | Row `<Clip>.<Event>` (e.g. `A_FB_Shoot_R.contact`) → `Time` in seconds, for `_Mirror` clips too |
+| `fb_clips.json` | same | Per clip: length, events, root motion, mirror source |
+| `FB_PassTable.csv` | `football-physics/kick_table.py` with the real ball model | Per distance: ground pass speed (arrives at 4 m/s, easy to trap), lofted pass speed at 30° that lands on the target, flight time, apex |
+
+`Scripts/ue_import_data_tables.py` loads them into `DT_FB_ClipEvents` and `DT_FB_PassTable`
+(create the two row structs once; the script header lists their members).
+
+Guard rails: `clip_catalog.lint()` rejects events or keys outside a clip and duplicate names;
+`test_clip_catalog.py` fails if any `x.xxx s` time in `wiring_spec.md` no longer matches a clip
+event, so the spec and the clips cannot drift apart silently.
 
 The Blender suite needs Python 3.11 with the `bpy` wheel; without it `check` says SKIPPED:
 
@@ -52,6 +71,8 @@ new rig, add its lower-leg and ankle bones there.
 3. If it must run on the PC, add it to `PACKAGE` in `tools/studio.py`.
 
 ## Not verified yet
+
+- `ue_import_data_tables.py` has not run in the editor yet (needs the two structs).
 
 - `foot_lock_pipeline.ps1` has not been run on the PC. The commandlet call
   (`UnrealEditor-Cmd -run=pythonscript -script="... export"`) is the documented form, but
