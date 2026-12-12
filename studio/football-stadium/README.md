@@ -8,10 +8,10 @@ Built headless with Blender 4.4 (`src/build_stadium.py`). Previews: `preview_*.p
 | File | What | Tris | Collision |
 |---|---|---|---|
 | SM_FB_Pitch.fbx | 36 x 23 m turf, all markings baked in the texture | 64 | 1 box, top at Z 0 |
-| SM_FB_AdBoards.fbx | 0.9 m ad boards at X ±18 m, Y ±11.5 m | ~170 | 4 invisible 4 m walls (replace the old blue walls) |
-| SM_FB_GoalFrame.fbx | one goal: posts 12 cm, mouth 3.2 m, crossbar underside 1.6 m | ~430 | 3 boxes (posts, bar) → tag `Post` |
-| SM_FB_GoalNet.fbx | net, masked texture | ~16 | 4 thin boxes → tag `Net` |
-| SM_FB_Stands.fbx (+ _LOD1) | 4 stands, crowd strips, 2 roofs, apron, outer grass | ~700 / 240 | none |
+| SM_FB_AdBoards.fbx | 0.9 m ad boards at X ±18 m, Y ±11.5 m | ~190 | 4 invisible 4 m walls (replace the old blue walls) |
+| SM_FB_GoalFrame.fbx | one goal: posts 12 cm, mouth 3.2 m, crossbar underside 1.6 m | ~310 | 3 boxes (posts, bar) → tag `Post` |
+| SM_FB_GoalNet.fbx | net, masked texture | 8 (two-sided material) | 4 thin boxes → tag `Net` |
+| SM_FB_Stands.fbx (+ _LOD1) | 4 stands, crowd strips, 2 roofs, apron, outer grass | ~640 / 250 | none |
 | SM_FB_Floodlights.fbx | 4 corner towers 24 m | 64 | none |
 | Textures/ | T_FB_Pitch 2048x1024, T_FB_Atlas 2048², T_FB_Crowd 1024² (alpha), T_FB_Net 256² (alpha) | | |
 
