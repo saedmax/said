@@ -18,12 +18,18 @@ import re
 import unreal
 
 PROJECT_DIR = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
-SRC_DIR = os.path.join(PROJECT_DIR, "Mixamo")
+# Output of blender_mixamo_prep.py (prefix stripped, Root bone added, no mesh).
+SRC_DIR = os.path.join(PROJECT_DIR, "Mixamo_prep")
 RAIDER = "/Game/WaterBalloon/Characters/RaiderUE"
 SRC_SKELETON = RAIDER + "/SKM_RaiderUE_Skeleton"
 SRC_MESH_NAME = "SKM_RaiderUE"
 TARGET_MESH_NAME = "SKM_UEFN_Mannequin"
 RETARGETER = RAIDER + "/RTG_RaiderUE_to_UEFN"
+SRC_RIG = RAIDER + "/IK_RaiderUE"
+# Our own copies, so the game's Raider retargeting stays as it is.
+RIG_FOLDER = "/Game/WaterBalloon/Football/Mocap/Rig"
+MOCAP_RIG = RIG_FOLDER + "/IK_Mixamo_Mocap"
+MOCAP_RTG = RIG_FOLDER + "/RTG_Mixamo_to_UEFN"
 RAW_FOLDER = "/Game/WaterBalloon/Football/Mocap/Raider"
 OUT_FOLDER = "/Game/WaterBalloon/Football/Mocap"
 PREFIX = "A_MC_"
@@ -95,14 +101,37 @@ def import_all():
     return seqs
 
 
+def mocap_retargeter():
+    """Copies of IK_RaiderUE / RTG_RaiderUE_to_UEFN whose retarget root is Hips.
+
+    With the Raider rig the UEFN pelvis stayed at (0,0,0): the hips' motion
+    must drive the pelvis. The originals are not changed."""
+    eal = unreal.EditorAssetLibrary
+    if not eal.does_asset_exist(MOCAP_RIG):
+        eal.duplicate_asset(SRC_RIG, MOCAP_RIG)
+    if not eal.does_asset_exist(MOCAP_RTG):
+        eal.duplicate_asset(RETARGETER, MOCAP_RTG)
+    rig = unreal.load_asset(MOCAP_RIG)
+    rig_ctrl = unreal.IKRigController.get_controller(rig)
+    log("source rig retarget root was %s" % rig_ctrl.get_retarget_root())
+    rig_ctrl.set_retarget_root("Hips")
+    rtg = unreal.load_asset(MOCAP_RTG)
+    rtg_ctrl = unreal.IKRetargeterController.get_controller(rtg)
+    rtg_ctrl.set_ik_rig(unreal.RetargetSourceOrTarget.SOURCE, rig)
+    eal.save_asset(MOCAP_RIG)
+    eal.save_asset(MOCAP_RTG)
+    log("mocap retargeter %s (source root Hips)" % MOCAP_RTG)
+    return MOCAP_RTG
+
+
 def retarget(seq_paths):
     reg = unreal.AssetRegistryHelpers.get_asset_registry()
-    assets = [reg.get_asset_by_object_path(p) for p in seq_paths]
+    assets = [unreal.EditorAssetLibrary.find_asset_data(p) for p in seq_paths]
     inputs = unreal.IKRetargetBatchOperationInputs()
     inputs.set_editor_property("assets_to_retarget", assets)
     inputs.set_editor_property("source_mesh", find_mesh(SRC_MESH_NAME))
     inputs.set_editor_property("target_mesh", find_mesh(TARGET_MESH_NAME))
-    inputs.set_editor_property("ik_retarget_asset", unreal.load_asset(RETARGETER))
+    inputs.set_editor_property("ik_retarget_asset", unreal.load_asset(mocap_retargeter()))
     inputs.set_editor_property("search", "A_Raider_")
     inputs.set_editor_property("replace", PREFIX)
     inputs.set_editor_property("target_path", OUT_FOLDER)
