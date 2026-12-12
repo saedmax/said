@@ -54,7 +54,32 @@ def export_all():
     log("exported %d clips to %s" % (n, out))
 
 
+# UE 5.5+ routes FBX through Interchange, which ignores FbxImportUI and splits
+# each file into several "<name>Scene*" clips. Force the legacy FBX importer.
+LEGACY_FBX_CVAR = "Interchange.FeatureFlags.Import.FBX"
+
+
+def _console(cmd):
+    unreal.SystemLibrary.execute_console_command(None, cmd)
+
+
+def clear_output_folder():
+    """Remove earlier *_BL imports; only touches this script's own folder."""
+    if unreal.EditorAssetLibrary.does_directory_exist(DST_FOLDER):
+        unreal.EditorAssetLibrary.delete_directory(DST_FOLDER)
+        log("cleared " + DST_FOLDER)
+
+
 def import_all():
+    clear_output_folder()
+    _console(LEGACY_FBX_CVAR + " 0")
+    try:
+        _import_all()
+    finally:
+        _console(LEGACY_FBX_CVAR + " 1")
+
+
+def _import_all():
     src = os.path.join(ROOT, "out")
     skel = unreal.load_asset(SKELETON)
     tasks = []
@@ -81,7 +106,11 @@ def import_all():
         tasks.append(t)
     unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks(tasks)
     ok = [p for t in tasks for p in t.imported_object_paths]
-    log("imported %d of %d: %s" % (len(ok), len(tasks), ", ".join(p.split(".")[-1] for p in ok)))
+    seqs = [p for p in ok if isinstance(unreal.load_asset(p), unreal.AnimSequence)]
+    log("imported %d anim clips from %d files: %s" % (
+        len(seqs), len(tasks), ", ".join(p.split(".")[-1] for p in seqs)))
+    if len(seqs) != len(tasks):
+        unreal.log_warning("[FBX] expected one clip per file; check the importer")
 
 
 if __name__ == "__main__":

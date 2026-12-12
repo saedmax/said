@@ -6,9 +6,9 @@ blender_foot_lock.py - Blender 4.x, run headless:
 For every *.fbx clip in <in_dir> (exported from Unreal, UEFN mannequin):
   1. imports it,
   2. finds frames where each foot is planted (ankle low and nearly still),
-  3. pins the ankle to one spot for each planted span with a 2-bone IK on the
-     calf (target empty, influence ramped over 2 frames at the span ends),
-  4. bakes the result back to plain bone keys (visual keying, constraints off),
+  3. pins the ankle to one spot for each planted span with an analytic
+     two-bone solve on thigh+calf (blended over 2 frames at the span ends),
+  4. keys thigh/calf/foot directly (foot keeps its orientation),
   5. exports <out_dir>/<same name>.fbx for re-import into Unreal.
 Writes <out_dir>/foot_lock_report.txt with the planted spans and the slide
 (cm) before and after for each foot.
@@ -16,15 +16,17 @@ Writes <out_dir>/foot_lock_report.txt with the planted spans and the slide
 
 import math
 import os
+import shutil
 import sys
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 FEET = {"l": ("calf_l", "foot_l"), "r": ("calf_r", "foot_r")}
 LOW_M = 0.035        # ankle within 3.5 cm of its lowest point in the clip
 STILL_M = 0.012      # and moving less than 1.2 cm per frame
 MIN_SPAN = 3         # frames
+WORSE_CM = 0.3       # keep the original clip if a foot slides more than this extra
 RAMP = 2             # frames to blend the IK in and out
 
 
@@ -79,46 +81,90 @@ def slide_cm(pts, spans):
     return worst
 
 
+def _rot_between(u, v):
+    """Shortest rotation (Matrix 4x4) turning direction u into v."""
+    return u.normalized().rotation_difference(v.normalized()).to_matrix().to_4x4()
+
+
+def _about(point, rot):
+    return Matrix.Translation(point) @ rot @ Matrix.Translation(-point)
+
+
+def solve_leg(arm, side, target_arm):
+    """Analytic two-bone IK in armature space, independent of bone axes.
+
+    Moves thigh and calf so the ankle (head of the foot bone) reaches
+    target_arm, keeps the knee in its current bend plane, and keeps the foot's
+    orientation so the toe does not swing. Returns the remaining error (m)."""
+    thigh, calf, foot = (arm.pose.bones[n + "_" + side] for n in ("thigh", "calf", "foot"))
+    hip, knee, ankle = thigh.head.copy(), calf.head.copy(), foot.head.copy()
+    foot_m = foot.matrix.copy()
+    a, b = (knee - hip).length, (ankle - knee).length
+    to_t = target_arm - hip
+    d = max(min(to_t.length, (a + b) * 0.9995), abs(a - b) * 1.0005, 1e-6)
+    u = to_t.normalized()
+    n = (knee - hip).cross(ankle - knee)
+    if n.length < 1e-6:  # straight leg: bend toward the side the knee already points
+        n = (knee - hip).cross(ankle - hip + Vector((0, 0, 1e-3)))
+    n.normalize()
+    side_dir = n.cross(u).normalized()
+    if side_dir.dot(knee - (hip + u * (knee - hip).dot(u))) < 0:
+        side_dir = -side_dir
+    cos_h = max(-1.0, min(1.0, (a * a + d * d - b * b) / (2 * a * d)))
+    knee_new = hip + a * (u * cos_h + side_dir * math.sqrt(max(0.0, 1 - cos_h * cos_h)))
+    r1 = _about(hip, _rot_between(knee - hip, knee_new - hip))
+    thigh.matrix = r1 @ thigh.matrix
+    bpy.context.view_layer.update()
+    ankle1 = foot.head.copy()
+    goal = hip + u * d
+    r2 = _about(calf.head, _rot_between(ankle1 - calf.head, goal - calf.head))
+    calf.matrix = r2 @ calf.matrix
+    bpy.context.view_layer.update()
+    foot_new = foot_m.copy()
+    foot_new.translation = foot.head
+    foot.matrix = foot_new
+    bpy.context.view_layer.update()
+    return (foot.head - target_arm).length
+
+
 def add_lock(arm, side, pts, spans, f0):
-    calf, foot = FEET[side]
-    tgt = bpy.data.objects.new("lock_" + side, None)
-    bpy.context.scene.collection.objects.link(tgt)
-    pb = arm.pose.bones[calf]
-    ik = pb.constraints.new("IK")
-    ik.target, ik.chain_count, ik.use_tail = tgt, 2, True
+    """Key thigh/calf/foot so the ankle holds one spot during each planted span."""
     n = len(pts)
-    for i in range(n):
-        tgt.location = pts[i]
-        tgt.keyframe_insert("location", frame=f0 + i)
-        ik.influence = 0.0
-        ik.keyframe_insert("influence", frame=f0 + i)
+    to_arm = arm.matrix_world.inverted()
+    weights, locks = [0.0] * n, [None] * n
     for a, b in spans:
         lock = sum((pts[i] for i in range(a, b + 1)), Vector()) / (b - a + 1)
         lock.z = min(pts[i].z for i in range(a, b + 1))
         for i in range(max(0, a - RAMP), min(n, b + RAMP + 1)):
-            tgt.location = lock
-            tgt.keyframe_insert("location", frame=f0 + i)
             if a <= i <= b:
                 w = 1.0
             elif i < a:
                 w = 1.0 - (a - i) / (RAMP + 1.0)
             else:
                 w = 1.0 - (i - b) / (RAMP + 1.0)
-            ik.influence = w
-            ik.keyframe_insert("influence", frame=f0 + i)
-
-
-def bake(arm, f0, f1):
-    bpy.context.view_layer.objects.active = arm
-    arm.select_set(True)
-    bpy.ops.object.mode_set(mode="POSE")
-    bpy.ops.pose.select_all(action="SELECT")
-    bpy.ops.nla.bake(frame_start=f0, frame_end=f1, only_selected=False, visual_keying=True,
-                     clear_constraints=True, use_current_action=True, bake_types={"POSE"})
-    bpy.ops.object.mode_set(mode="OBJECT")
+            if w > weights[i]:
+                weights[i], locks[i] = w, lock
+    bones = [arm.pose.bones[x + "_" + side] for x in ("thigh", "calf", "foot")]
+    for pb in bones:
+        pb.rotation_mode = "QUATERNION"
+    worst = 0.0
+    for i in range(n):
+        if weights[i] <= 0.0:
+            continue
+        bpy.context.scene.frame_set(f0 + i)
+        target = pts[i].lerp(locks[i], weights[i])
+        worst = max(worst, solve_leg(arm, side, to_arm @ target))
+        for pb in bones:
+            pb.keyframe_insert("rotation_quaternion", frame=f0 + i)
+            pb.keyframe_insert("location", frame=f0 + i)
+    return worst
 
 
 def export(arm, path):
+    keep = arm.animation_data.action
+    for act in list(bpy.data.actions):
+        if act != keep:
+            bpy.data.actions.remove(act)
     for o in bpy.context.scene.objects:
         o.select_set(o == arm)
     arm.name = "Armature"  # Unreal skips an armature node named "Armature"
@@ -139,11 +185,15 @@ def process(src, dst, log):
     for side in FEET:
         if spans[side]:
             add_lock(arm, side, tracks[side], spans[side], f0)
-    bake(arm, f0, f1)
     after_tracks = {s: ankle_track(arm, FEET[s][1], f0, f1) for s in FEET}
     after = {s: slide_cm(after_tracks[s], spans[s]) for s in FEET}
-    export(arm, dst)
-    log.write("%s frames %d-%d\n" % (os.path.basename(src), f0, f1))
+    worse = [s for s in FEET if after[s] > before[s] + WORSE_CM]
+    if worse:
+        shutil.copyfile(src, dst)  # never ship a clip the lock made worse
+    else:
+        export(arm, dst)
+    log.write("%s frames %d-%d%s\n" % (os.path.basename(src), f0, f1,
+                                        "  KEPT ORIGINAL (worse: %s)" % worse if worse else ""))
     for s in FEET:
         log.write("  %s spans %s slide before %.1f cm after %.1f cm\n" % (s, spans[s], before[s], after[s]))
 
