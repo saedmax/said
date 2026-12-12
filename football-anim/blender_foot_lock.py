@@ -26,6 +26,7 @@ FEET = {"l": ("calf_l", "foot_l"), "r": ("calf_r", "foot_r")}
 LOW_M = 0.035        # ankle within 3.5 cm of its lowest point in the clip
 STILL_M = 0.012      # and moving less than 1.2 cm per frame
 MIN_SPAN = 3         # frames
+MAX_LEG_DEG = 15.0   # keep the original if a leg bone turns more than this
 WORSE_CM = 0.3       # keep the original clip if a foot slides more than this extra
 RAMP = 2             # frames to blend the IK in and out
 
@@ -133,8 +134,9 @@ def add_lock(arm, side, pts, spans, f0):
     to_arm = arm.matrix_world.inverted()
     weights, locks = [0.0] * n, [None] * n
     for a, b in spans:
+        # Pin only the ground-plane position. Each frame keeps its own ankle
+        # height, so a heel lifting for a jump or push-off is not dragged down.
         lock = sum((pts[i] for i in range(a, b + 1)), Vector()) / (b - a + 1)
-        lock.z = min(pts[i].z for i in range(a, b + 1))
         for i in range(max(0, a - RAMP), min(n, b + RAMP + 1)):
             if a <= i <= b:
                 w = 1.0
@@ -152,7 +154,8 @@ def add_lock(arm, side, pts, spans, f0):
         if weights[i] <= 0.0:
             continue
         bpy.context.scene.frame_set(f0 + i)
-        target = pts[i].lerp(locks[i], weights[i])
+        flat = Vector((locks[i].x, locks[i].y, pts[i].z))
+        target = pts[i].lerp(flat, weights[i])
         worst = max(worst, solve_leg(arm, side, to_arm @ target))
         for pb in bones:
             pb.keyframe_insert("rotation_quaternion", frame=f0 + i)
@@ -176,6 +179,25 @@ def export(arm, path):
                              bake_anim_simplify_factor=0.0, armature_nodetype="NULL")
 
 
+LEG_BONES = [b + "_" + s for s in FEET for b in ("thigh", "calf")]
+
+
+def leg_rotations(arm, f0, f1):
+    out = []
+    for f in range(f0, f1 + 1):
+        bpy.context.scene.frame_set(f)
+        out.append({b: arm.pose.bones[b].matrix.to_quaternion() for b in LEG_BONES})
+    return out
+
+
+def max_leg_change(before, after):
+    worst = 0.0
+    for fa, fb in zip(before, after):
+        for b in LEG_BONES:
+            worst = max(worst, math.degrees(fa[b].rotation_difference(fb[b]).angle))
+    return worst
+
+
 def process(src, dst, log):
     reset_scene()
     arm, f0, f1 = import_clip(src)
@@ -184,12 +206,16 @@ def process(src, dst, log):
         tracks[side] = ankle_track(arm, foot, f0, f1)
         spans[side] = planted_spans(tracks[side])
     before = {s: slide_cm(tracks[s], spans[s]) for s in FEET}
+    legs_before = leg_rotations(arm, f0, f1)
     for side in FEET:
         if spans[side]:
             add_lock(arm, side, tracks[side], spans[side], f0)
     after_tracks = {s: ankle_track(arm, FEET[s][1], f0, f1) for s in FEET}
     after = {s: slide_cm(after_tracks[s], spans[s]) for s in FEET}
     worse = [s for s in FEET if after[s] > before[s] + WORSE_CM]
+    turn = max_leg_change(legs_before, leg_rotations(arm, f0, f1))
+    if turn > MAX_LEG_DEG:
+        worse.append("leg turn %.1f deg" % turn)
     if worse:
         shutil.copyfile(src, dst)  # never ship a clip the lock made worse
     else:
@@ -198,6 +224,7 @@ def process(src, dst, log):
                                         "  KEPT ORIGINAL (worse: %s)" % worse if worse else ""))
     for s in FEET:
         log.write("  %s spans %s slide before %.1f cm after %.1f cm\n" % (s, spans[s], before[s], after[s]))
+    log.write("  max leg bone turn %.1f deg\n" % turn)
 
 
 def main():
