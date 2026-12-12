@@ -18,15 +18,16 @@ SRC_FOLDER = "/Game/WaterBalloon/Football/Anims"
 DST_FOLDER = "/Game/WaterBalloon/Football/AnimsBlender"
 SKELETON = "/Game/Characters/UEFN_Mannequin/Meshes/SK_UEFN_Mannequin.SK_UEFN_Mannequin"
 ROOT = os.path.join(unreal.Paths.project_saved_dir(), "FBAnimFBX")
-# Clips where a foot stays planted; GK dive/get-up and the run loop are skipped.
-SKIP = ("A_FB_GK_DiveR", "A_FB_GK_GetUpR", "A_FB_Dribble_R", "A_FB_GK_CatchHigh", "A_FB_Header")
+# The in-place run loop must keep its feet moving backwards, so it is skipped.
+# Every other clip goes through; Blender keeps the original if locking is worse.
+SKIP = ("A_FB_Dribble_R",)
 
 
 def log(msg):
     unreal.log("[FBX] " + msg)
 
 
-def export_all():
+def export_all(only=None):
     out = os.path.join(ROOT, "in")
     os.makedirs(out, exist_ok=True)
     names = unreal.EditorAssetLibrary.list_assets(SRC_FOLDER, recursive=False)
@@ -34,6 +35,8 @@ def export_all():
     for path in names:
         name = path.split(".")[-1]
         if any(name.startswith(s) for s in SKIP):
+            continue
+        if only and not any(name.startswith(o) for o in only):
             continue
         seq = unreal.load_asset(path)
         if not isinstance(seq, unreal.AnimSequence):
@@ -114,5 +117,9 @@ def _import_all():
 
 
 if __name__ == "__main__":
-    mode = sys.argv[-1] if len(sys.argv) > 1 else "export"
-    import_all() if mode == "import" else export_all()
+    args = sys.argv[1:]
+    mode = args[0] if args else "export"
+    if mode == "import":
+        import_all()
+    else:
+        export_all(args[1:] or None)  # optional name prefixes to export
