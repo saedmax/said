@@ -167,7 +167,9 @@ def export(arm, path):
             bpy.data.actions.remove(act)
     for o in bpy.context.scene.objects:
         o.select_set(o == arm)
-    arm.name = "Armature"  # Unreal skips an armature node named "Armature"
+    # Blender turns Unreal's "root" bone into the armature object; keep that
+    # name so Unreal finds the root track (renaming it drops the root bone).
+    arm.name = "root"
     bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={"ARMATURE"},
                              add_leaf_bones=False, bake_anim=True, bake_anim_use_all_actions=False,
                              bake_anim_use_nla_strips=False, bake_anim_force_startend_keying=True,
