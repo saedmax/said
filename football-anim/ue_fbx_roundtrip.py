@@ -14,8 +14,14 @@ import sys
 
 import unreal
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
 SRC_FOLDER = "/Game/WaterBalloon/Football/Anims"
 DST_FOLDER = "/Game/WaterBalloon/Football/AnimsBlender"
+RAW_FOLDER = DST_FOLDER + "/_raw"
+# Upper-body bones the foot lock never touches: used to line up frames.
+ALIGN_BONES = ("pelvis", "spine_03", "head", "upperarm_l", "upperarm_r", "lowerarm_l", "lowerarm_r")
+MAX_SHIFT = 2  # frames the FBX round trip may add at the start
 SKELETON = "/Game/Characters/UEFN_Mannequin/Meshes/SK_UEFN_Mannequin.SK_UEFN_Mannequin"
 ROOT = os.path.join(unreal.Paths.project_saved_dir(), "FBAnimFBX")
 # The in-place run loop must keep its feet moving backwards, so it is skipped.
@@ -100,8 +106,8 @@ def _import_all():
             "animation_length", unreal.FBXAnimationLengthImportType.FBXALIT_ANIMATED_KEY)
         t = unreal.AssetImportTask()
         t.filename = os.path.join(src, f)
-        t.destination_path = DST_FOLDER
-        t.destination_name = f[:-4] + "_BL"
+        t.destination_path = RAW_FOLDER
+        t.destination_name = f[:-4] + "_BLraw"
         t.automated = True
         t.replace_existing = True
         t.save = True
@@ -114,6 +120,60 @@ def _import_all():
         len(seqs), len(tasks), ", ".join(p.split(".")[-1] for p in seqs)))
     if len(seqs) != len(tasks):
         unreal.log_warning("[FBX] expected one clip per file; check the importer")
+    built = []
+    for raw_path in seqs:
+        name = raw_path.split(".")[-1][:-len("_BLraw")]
+        try:
+            built.append(rebuild_on_original(name, raw_path))
+        except Exception as exc:  # keep going with the other clips
+            unreal.log_error("[FBX] rebuild FAILED %s: %s" % (name, exc))
+    unreal.EditorAssetLibrary.delete_directory(RAW_FOLDER)
+    log("built %d _BL clips: %s" % (len(built), ", ".join(built)))
+
+
+def _align_error(A, orig, raw, shift, n):
+    err = 0.0
+    for f in range(0, n + 1, max(1, n // 6)):
+        g = f + shift
+        if g < 0:
+            continue
+        _, a = A.sample_base(orig, f)
+        _, b = A.sample_base(raw, g)
+        for bone in ALIGN_BONES:
+            if bone in a and bone in b:
+                qa, qb = a[bone]["lr"], b[bone]["lr"]
+                err += 1.0 - abs(sum(x * y for x, y in zip(qa, qb)))
+    return err
+
+
+def rebuild_on_original(name, raw_path):
+    """Copy the original clip (keeps notifies, curves, root-motion flag) and
+    write the foot-locked bone tracks into it, lined up frame by frame.
+
+    The FBX round trip can add a frame at the start, so the shift that best
+    matches the untouched upper body is found first."""
+    import author_football_anims as A
+    orig_path = SRC_FOLDER + "/" + name
+    out_path = DST_FOLDER + "/" + name + "_BL"
+    orig, raw = unreal.load_asset(orig_path), unreal.load_asset(raw_path)
+    n, fps = A.clip_info(orig)
+    n_raw = unreal.AnimationLibrary.get_num_frames(raw)
+    shifts = [s for s in range(0, MAX_SHIFT + 1) if s + n <= n_raw] or [0]
+    shift = min(shifts, key=lambda s: _align_error(A, orig, raw, s, n))
+    tracks = None
+    for f in range(n + 1):
+        names, data = A.sample_base(raw, min(f + shift, n_raw))
+        if tracks is None:
+            tracks = {b: ([], [], []) for b in names}
+        for b in names:
+            tracks[b][0].append(data[b]["lp"])
+            tracks[b][1].append(data[b]["lr"])
+            tracks[b][2].append(data[b]["ls"])
+    if unreal.EditorAssetLibrary.does_asset_exist(out_path):
+        unreal.EditorAssetLibrary.delete_asset(out_path)
+    A.write_clip(orig_path, out_path, tracks, fps, n, False)
+    log("%s: %d frames (raw %d), shift %d" % (name + "_BL", n, n_raw, shift))
+    return name + "_BL"
 
 
 if __name__ == "__main__":
