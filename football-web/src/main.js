@@ -106,7 +106,7 @@ function replayCamera(view, goalSide) {
   // low, behind and beside the goal the ball went into
   const b = view.ball.p;
   camTarget.set(b[0], Math.max(0.6, b[2]), b[1]);
-  camPos.set(goalSide * (PITCH.halfX + 6), 2.4, b[1] * 0.4 + 7 * Math.sign(b[1] || 1));
+  camPos.set(goalSide * (PITCH.halfX - 1.2), 2.1, 7.5);
 }
 
 function introCamera(k) {
