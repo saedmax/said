@@ -181,7 +181,6 @@ async function boot() {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x05080f);
   addLights(scene, renderer, quality);
-  const stadium = buildStadium(scene, quality);
   const camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.1, 500);
   camera.position.set(0, 16, 30);
   const composer = createComposer(renderer, scene, camera, quality);
@@ -196,8 +195,8 @@ async function boot() {
     buttons: { shoot: $('bShoot'), pass: $('bPass'), lob: $('bLob'), tackle: $('bTackle'), switchPlayer: $('bSwitch') },
   });
 
-  $('loadText').textContent = 'تحميل اللاعبين… Loading players';
-  await loadPlayerAsset();
+  $('loadText').textContent = 'تحميل الملعب واللاعبين… Loading stadium and players';
+  const [stadium] = await Promise.all([buildStadium(scene), loadPlayerAsset()]);
   $('loading').classList.add('hidden');
   $('menu').classList.remove('hidden');
 

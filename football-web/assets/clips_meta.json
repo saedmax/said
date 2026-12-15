@@ -1,0 +1,545 @@
+{
+ "format": 1,
+ "fps": 30,
+ "generator": "studio/blender/web/build_clips.py",
+ "skeleton": "Mixamo X Bot (mixamorig:* nodes, same node frames as player.json)",
+ "axes": "game/glTF: +Y up, character faces +Z, +X is the character's left; metres",
+ "glb_bytes": 2131688,
+ "json_bytes": 2842285,
+ "notes": [
+  "Hips (pelvis) XY stays at the idle spot in every clip except gk_dive_left/right, which carry sideways root travel in Hips.position; loadPlayerAsset() zeroes Hips X/Z for player.json clips - do not do that for the dives, or move the root by root_travel instead.",
+  "Clips start from idle frame 0; one-shots end near idle except slide_tackle, gk_dive_* (on the ground) and gk_catch (holding the ball)."
+ ],
+ "clips": [
+  {
+   "name": "shoot",
+   "duration": 0.9,
+   "frames": 28,
+   "loop": false,
+   "contact_time": 0.3,
+   "contact_event": "strike",
+   "events": {
+    "backswing_top": 0.18,
+    "strike": 0.3,
+    "land": 0.62
+   },
+   "strike_foot": "r",
+   "in_place": true,
+   "root_travel": null,
+   "hips_drop_max_m": 0.0813,
+   "planted": {
+    "l": [
+     [
+      0.0,
+      0.9
+     ]
+    ],
+    "r": [
+     [
+      0.0,
+      0.03
+     ],
+     [
+      0.62,
+      0.9
+     ]
+    ]
+   },
+   "mirror_of": null,
+   "qa": {
+    "foot_mesh_min_z_mm": 0.5,
+    "foot_joint_min_z_mm": 0.536,
+    "body_mesh_min_z_mm": 0.5,
+    "plant_slide_max_cm": 0.0,
+    "hips_travel_max_m": 0.0
+   },
+   "at_contact": {
+    "frame": 9,
+    "hips_z_m": 0.9484,
+    "body_pitch_from_horizontal_deg": 78.06,
+    "strike_toe_pos_game_m": [
+     -0.1332,
+     0.0378,
+     0.3387
+    ],
+    "strike_ankle_pos_game_m": [
+     -0.1321,
+     0.1601,
+     0.2744
+    ]
+   }
+  },
+  {
+   "name": "pass",
+   "duration": 0.7,
+   "frames": 22,
+   "loop": false,
+   "contact_time": 0.22,
+   "contact_event": "strike",
+   "events": {
+    "strike": 0.22,
+    "land": 0.5
+   },
+   "strike_foot": "r",
+   "in_place": true,
+   "root_travel": null,
+   "hips_drop_max_m": 0.0499,
+   "planted": {
+    "l": [
+     [
+      0.0,
+      0.7
+     ]
+    ],
+    "r": [
+     [
+      0.0,
+      0.03
+     ],
+     [
+      0.5,
+      0.7
+     ]
+    ]
+   },
+   "mirror_of": null,
+   "qa": {
+    "foot_mesh_min_z_mm": 0.5,
+    "foot_joint_min_z_mm": 0.536,
+    "body_mesh_min_z_mm": 0.5,
+    "plant_slide_max_cm": 0.0,
+    "hips_travel_max_m": 0.0
+   },
+   "at_contact": {
+    "frame": 7,
+    "hips_z_m": 0.9786,
+    "body_pitch_from_horizontal_deg": 80.05,
+    "strike_toe_pos_game_m": [
+     -0.1544,
+     0.0236,
+     0.1203
+    ],
+    "strike_ankle_pos_game_m": [
+     -0.0393,
+     0.0878,
+     0.0788
+    ]
+   }
+  },
+  {
+   "name": "lob",
+   "duration": 0.8,
+   "frames": 25,
+   "loop": false,
+   "contact_time": 0.25,
+   "contact_event": "strike",
+   "events": {
+    "strike": 0.25,
+    "land": 0.58
+   },
+   "strike_foot": "r",
+   "in_place": true,
+   "root_travel": null,
+   "hips_drop_max_m": 0.0895,
+   "planted": {
+    "l": [
+     [
+      0.0,
+      0.8
+     ]
+    ],
+    "r": [
+     [
+      0.0,
+      0.03
+     ],
+     [
+      0.58,
+      0.8
+     ]
+    ]
+   },
+   "mirror_of": null,
+   "qa": {
+    "foot_mesh_min_z_mm": 0.5,
+    "foot_joint_min_z_mm": 0.536,
+    "body_mesh_min_z_mm": 0.5,
+    "plant_slide_max_cm": 0.0,
+    "hips_travel_max_m": 0.0
+   },
+   "at_contact": {
+    "frame": 8,
+    "hips_z_m": 0.9389,
+    "body_pitch_from_horizontal_deg": 73.69,
+    "strike_toe_pos_game_m": [
+     -0.0997,
+     0.0371,
+     0.517
+    ],
+    "strike_ankle_pos_game_m": [
+     -0.1089,
+     0.1158,
+     0.4038
+    ]
+   }
+  },
+  {
+   "name": "slide_tackle",
+   "duration": 0.9,
+   "frames": 28,
+   "loop": false,
+   "contact_time": 0.45,
+   "contact_event": "contact",
+   "events": {
+    "ground": 0.36,
+    "contact": 0.45
+   },
+   "strike_foot": "r",
+   "in_place": true,
+   "root_travel": null,
+   "hips_drop_max_m": 0.6962,
+   "planted": {
+    "l": [
+     [
+      0.0,
+      0.05
+     ]
+    ],
+    "r": [
+     [
+      0.0,
+      0.05
+     ]
+    ]
+   },
+   "mirror_of": null,
+   "qa": {
+    "foot_mesh_min_z_mm": 0.5,
+    "foot_joint_min_z_mm": 0.536,
+    "body_mesh_min_z_mm": 0.5,
+    "plant_slide_max_cm": 0.0,
+    "hips_travel_max_m": 0.0
+   },
+   "at_contact": {
+    "frame": 14,
+    "hips_z_m": 0.3322,
+    "body_pitch_from_horizontal_deg": 52.65,
+    "strike_toe_pos_game_m": [
+     -0.2387,
+     0.4195,
+     0.9622
+    ],
+    "strike_ankle_pos_game_m": [
+     -0.2858,
+     0.3127,
+     0.8883
+    ]
+   }
+  },
+  {
+   "name": "gk_dive_left",
+   "duration": 0.9,
+   "frames": 28,
+   "loop": false,
+   "contact_time": 0.4,
+   "contact_event": "full_stretch",
+   "events": {
+    "takeoff": 0.2,
+    "full_stretch": 0.4,
+    "land": 0.62
+   },
+   "strike_foot": null,
+   "in_place": false,
+   "root_travel": {
+    "axis": "left",
+    "max_m": 1.45,
+    "end_m": 1.45,
+    "end_vec_game_m": [
+     1.45,
+     -0.7367,
+     -0.0
+    ]
+   },
+   "hips_drop_max_m": 0.7367,
+   "planted": {
+    "r": [
+     [
+      0.0,
+      0.2
+     ]
+    ],
+    "l": [
+     [
+      0.0,
+      0.14
+     ]
+    ]
+   },
+   "mirror_of": "gk_dive_right",
+   "qa": {
+    "foot_mesh_min_z_mm": 0.5,
+    "foot_joint_min_z_mm": 0.536,
+    "body_mesh_min_z_mm": 0.5,
+    "plant_slide_max_cm": 0.0,
+    "hips_travel_max_m": 1.45
+   },
+   "at_contact": {
+    "frame": 12,
+    "hips_z_m": 0.5784,
+    "body_pitch_from_horizontal_deg": 0.68
+   }
+  },
+  {
+   "name": "gk_dive_right",
+   "duration": 0.9,
+   "frames": 28,
+   "loop": false,
+   "contact_time": 0.4,
+   "contact_event": "full_stretch",
+   "events": {
+    "takeoff": 0.2,
+    "full_stretch": 0.4,
+    "land": 0.62
+   },
+   "strike_foot": null,
+   "in_place": false,
+   "root_travel": {
+    "axis": "right",
+    "max_m": 1.45,
+    "end_m": 1.45,
+    "end_vec_game_m": [
+     -1.45,
+     -0.7328,
+     -0.0
+    ]
+   },
+   "hips_drop_max_m": 0.7328,
+   "planted": {
+    "l": [
+     [
+      0.0,
+      0.2
+     ]
+    ],
+    "r": [
+     [
+      0.0,
+      0.14
+     ]
+    ]
+   },
+   "mirror_of": null,
+   "qa": {
+    "foot_mesh_min_z_mm": 0.5,
+    "foot_joint_min_z_mm": 0.536,
+    "body_mesh_min_z_mm": 0.5,
+    "plant_slide_max_cm": 0.0,
+    "hips_travel_max_m": 1.45
+   },
+   "at_contact": {
+    "frame": 12,
+    "hips_z_m": 0.5784,
+    "body_pitch_from_horizontal_deg": 0.77
+   }
+  },
+  {
+   "name": "gk_catch",
+   "duration": 0.6,
+   "frames": 19,
+   "loop": false,
+   "contact_time": 0.22,
+   "contact_event": "catch",
+   "events": {
+    "catch": 0.22,
+    "secured": 0.4
+   },
+   "strike_foot": null,
+   "in_place": true,
+   "root_travel": null,
+   "hips_drop_max_m": 0.1007,
+   "planted": {
+    "l": [
+     [
+      0.0,
+      0.6
+     ]
+    ],
+    "r": [
+     [
+      0.0,
+      0.6
+     ]
+    ]
+   },
+   "mirror_of": null,
+   "qa": {
+    "foot_mesh_min_z_mm": 0.5,
+    "foot_joint_min_z_mm": 0.536,
+    "body_mesh_min_z_mm": 0.5,
+    "plant_slide_max_cm": 0.0,
+    "hips_travel_max_m": 0.0
+   },
+   "at_contact": {
+    "frame": 7,
+    "hips_z_m": 0.9464,
+    "body_pitch_from_horizontal_deg": 78.82
+   }
+  },
+  {
+   "name": "celebrate",
+   "duration": 2.0,
+   "frames": 61,
+   "loop": true,
+   "contact_time": null,
+   "contact_event": null,
+   "events": {
+    "takeoff": 0.12,
+    "land": 0.42,
+    "takeoff_2": 1.12,
+    "land_2": 1.42
+   },
+   "strike_foot": null,
+   "in_place": true,
+   "root_travel": null,
+   "hips_drop_max_m": 0.0284,
+   "planted": {
+    "l": [
+     [
+      0.0,
+      0.12
+     ],
+     [
+      0.42,
+      1.12
+     ],
+     [
+      1.42,
+      2.0
+     ]
+    ],
+    "r": [
+     [
+      0.0,
+      0.12
+     ],
+     [
+      0.42,
+      1.12
+     ],
+     [
+      1.42,
+      2.0
+     ]
+    ]
+   },
+   "mirror_of": null,
+   "qa": {
+    "foot_mesh_min_z_mm": 0.5,
+    "foot_joint_min_z_mm": 0.536,
+    "body_mesh_min_z_mm": 0.5,
+    "plant_slide_max_cm": 0.0,
+    "hips_travel_max_m": 0.0
+   },
+   "at_contact": null
+  },
+  {
+   "name": "header",
+   "duration": 0.6,
+   "frames": 19,
+   "loop": false,
+   "contact_time": 0.3,
+   "contact_event": "strike",
+   "events": {
+    "takeoff": 0.17,
+    "strike": 0.3,
+    "land": 0.45
+   },
+   "strike_foot": null,
+   "in_place": true,
+   "root_travel": null,
+   "hips_drop_max_m": 0.16,
+   "planted": {
+    "l": [
+     [
+      0.0,
+      0.17
+     ],
+     [
+      0.45,
+      0.6
+     ]
+    ],
+    "r": [
+     [
+      0.0,
+      0.17
+     ],
+     [
+      0.45,
+      0.6
+     ]
+    ]
+   },
+   "mirror_of": null,
+   "qa": {
+    "foot_mesh_min_z_mm": 0.5,
+    "foot_joint_min_z_mm": 0.536,
+    "body_mesh_min_z_mm": 0.5,
+    "plant_slide_max_cm": 0.0,
+    "hips_travel_max_m": 0.0
+   },
+   "at_contact": {
+    "frame": 9,
+    "hips_z_m": 1.1784,
+    "body_pitch_from_horizontal_deg": 78.8
+   }
+  },
+  {
+   "name": "stumble",
+   "duration": 0.7,
+   "frames": 22,
+   "loop": false,
+   "contact_time": 0.0,
+   "contact_event": "impact",
+   "events": {
+    "impact": 0.0,
+    "catch_step": 0.34
+   },
+   "strike_foot": null,
+   "in_place": true,
+   "root_travel": null,
+   "hips_drop_max_m": 0.0998,
+   "planted": {
+    "l": [
+     [
+      0.0,
+      0.7
+     ]
+    ],
+    "r": [
+     [
+      0.0,
+      0.08
+     ],
+     [
+      0.34,
+      0.7
+     ]
+    ]
+   },
+   "mirror_of": null,
+   "qa": {
+    "foot_mesh_min_z_mm": 0.5,
+    "foot_joint_min_z_mm": 0.536,
+    "body_mesh_min_z_mm": 0.5,
+    "plant_slide_max_cm": 0.0,
+    "hips_travel_max_m": 0.0
+   },
+   "at_contact": {
+    "frame": 0,
+    "hips_z_m": 1.0284,
+    "body_pitch_from_horizontal_deg": 89.18
+   }
+  }
+ ]
+}

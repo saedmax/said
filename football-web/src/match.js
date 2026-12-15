@@ -216,11 +216,13 @@ function humanKick(m, p, kind) {
     const d = dist(lead, ballFlat(m));
     const dir = safeNormal(sub(lead, ballFlat(m)), inDir);
     if (lob) doKick(m, p, dir, clamp(5 + d * 0.62, 8, 19), 0.55, 'pass');
+    if (lob) p.kickType = 'lob';
     else doKick(m, p, dir, clamp(5 + d * 0.75, 7, 19), 0.02, 'pass');
     m.passTarget = mate.id;
     m.passTime = m.time;
   } else {
     doKick(m, p, inDir, lob ? 14 : 12, lob ? 0.55 : 0.02, 'pass');
+    if (lob) p.kickType = 'lob';
   }
 }
 
