@@ -1,0 +1,16 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "1.0",
+	"FriendlyName": "Football Ball Physics",
+	"Description": "Custom football ball simulation: drag, Magnus, spin, grass bounce/roll, player bone-capsule deflection, debug drawing and replication.",
+	"Category": "Gameplay",
+	"CanContainContent": false,
+	"Modules": [
+		{
+			"Name": "FootballBallPhysics",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	]
+}
