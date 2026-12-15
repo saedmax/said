@@ -1,5 +1,5 @@
 // Skinned, mocap-animated footballers. The mesh and idle/walk/run clips are
-// the Mixamo X Bot (assets/player.glb). A kit shader paints shirt, shorts,
+// the Mixamo X Bot (assets/player.json). A kit shader paints shirt, shorts,
 // socks, boots and skin from the bind pose, so one asset serves both teams.
 // Kicks, slide tackles, keeper dives and celebrations are layered on top of
 // the mocap as bone rotations.
@@ -18,8 +18,14 @@ const HAIR = [0x1b120c, 0x3a2414, 0x0c0c0c, 0x6f4f2c];
 
 let asset = null;
 
-export async function loadPlayerAsset(url = 'assets/player.glb') {
-  const gltf = await new GLTFLoader().loadAsync(url);
+export async function loadPlayerAsset(url = 'assets/player.json') {
+  // the model ships as base64 GLB inside JSON, so static hosts that only
+  // serve web types (and pages that block data: fetches) can load it
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`player model: HTTP ${res.status}`);
+  const { data } = await res.json();
+  const bin = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+  const gltf = await new GLTFLoader().parseAsync(bin.buffer, '');
   // keep the clips in place: the match moves the players
   for (const clip of gltf.animations) {
     for (const t of clip.tracks) {
