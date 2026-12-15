@@ -13,8 +13,9 @@ import math
 import os
 import sys
 
-import numpy as np
 import pytest
+
+np = pytest.importorskip("numpy")
 
 STUDIO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB = os.path.join(STUDIO, "blender", "web")
