@@ -1,0 +1,89 @@
+"""
+ue_fbx_roundtrip.py - Unreal Editor Python (run with PIE off).
+
+    py "D:/AI-Game-Studio-UE/WaterBalloonUE2_Football/Scripts/ue_fbx_roundtrip.py" export
+    py "D:/AI-Game-Studio-UE/WaterBalloonUE2_Football/Scripts/ue_fbx_roundtrip.py" import
+
+export: writes the A_FB_* clips that have planted feet to Saved/FBAnimFBX/in/*.fbx
+import: brings Saved/FBAnimFBX/out/*.fbx back as NEW assets <name>_BL in
+        /Game/WaterBalloon/Football/AnimsBlender (the originals stay untouched).
+"""
+
+import os
+import sys
+
+import unreal
+
+SRC_FOLDER = "/Game/WaterBalloon/Football/Anims"
+DST_FOLDER = "/Game/WaterBalloon/Football/AnimsBlender"
+SKELETON = "/Game/Characters/UEFN_Mannequin/Meshes/SK_UEFN_Mannequin.SK_UEFN_Mannequin"
+ROOT = os.path.join(unreal.Paths.project_saved_dir(), "FBAnimFBX")
+# Clips where a foot stays planted; GK dive/get-up and the run loop are skipped.
+SKIP = ("A_FB_GK_DiveR", "A_FB_GK_GetUpR", "A_FB_Dribble_R", "A_FB_GK_CatchHigh", "A_FB_Header")
+
+
+def log(msg):
+    unreal.log("[FBX] " + msg)
+
+
+def export_all():
+    out = os.path.join(ROOT, "in")
+    os.makedirs(out, exist_ok=True)
+    names = unreal.EditorAssetLibrary.list_assets(SRC_FOLDER, recursive=False)
+    n = 0
+    for path in names:
+        name = path.split(".")[-1]
+        if any(name.startswith(s) for s in SKIP):
+            continue
+        seq = unreal.load_asset(path)
+        if not isinstance(seq, unreal.AnimSequence):
+            continue
+        task = unreal.AssetExportTask()
+        task.object = seq
+        task.filename = os.path.join(out, name + ".fbx")
+        task.automated = True
+        task.replace_identical = True
+        task.prompt = False
+        opts = unreal.FbxExportOption()
+        opts.set_editor_property("collision", False)
+        task.options = opts
+        if unreal.Exporter.run_asset_export_task(task):
+            n += 1
+        else:
+            log("export FAILED " + name)
+    log("exported %d clips to %s" % (n, out))
+
+
+def import_all():
+    src = os.path.join(ROOT, "out")
+    skel = unreal.load_asset(SKELETON)
+    tasks = []
+    for f in sorted(os.listdir(src)):
+        if not f.lower().endswith(".fbx"):
+            continue
+        ui = unreal.FbxImportUI()
+        ui.set_editor_property("import_mesh", False)
+        ui.set_editor_property("import_animations", True)
+        ui.set_editor_property("import_as_skeletal", True)
+        ui.set_editor_property("skeleton", skel)
+        ui.set_editor_property("mesh_type_to_import", unreal.FBXImportType.FBXIT_ANIMATION)
+        ui.anim_sequence_import_data.set_editor_property("import_bone_tracks", True)
+        ui.anim_sequence_import_data.set_editor_property(
+            "animation_length", unreal.FBXAnimationLengthImportType.FBXALIT_ANIMATED_KEY)
+        t = unreal.AssetImportTask()
+        t.filename = os.path.join(src, f)
+        t.destination_path = DST_FOLDER
+        t.destination_name = f[:-4] + "_BL"
+        t.automated = True
+        t.replace_existing = True
+        t.save = True
+        t.options = ui
+        tasks.append(t)
+    unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks(tasks)
+    ok = [p for t in tasks for p in t.imported_object_paths]
+    log("imported %d of %d: %s" % (len(ok), len(tasks), ", ".join(p.split(".")[-1] for p in ok)))
+
+
+if __name__ == "__main__":
+    mode = sys.argv[-1] if len(sys.argv) > 1 else "export"
+    import_all() if mode == "import" else export_all()
