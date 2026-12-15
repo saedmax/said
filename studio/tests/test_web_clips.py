@@ -27,7 +27,7 @@ import glb_io  # noqa: E402
 ASSETS = os.path.join(os.path.dirname(STUDIO), "football-web", "assets")
 CLIPS_JSON = os.path.join(ASSETS, "clips.json")
 META_JSON = os.path.join(ASSETS, "clips_meta.json")
-PLAYER_JSON = os.path.join(ASSETS, "player.json")
+PLAYER_JSON = os.path.join(ASSETS, "footballer.json")
 FPS = 30
 NAMES = set(clip_poses.EXPECTED)
 
