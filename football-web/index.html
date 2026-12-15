@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>كرة القدم - Football Web</title>
+<meta name="claude:search" content="A 3D browser football (soccer) game in a floodlit stadium. You control one player of the blue team against AI opponents in 3v3 to 5v5 matches: run, dribble, pass, lob, shoot with power and slide tackle. Arcade arena football with walls, keepers that dive, a TV camera, score and clock. Works with keyboard, gamepad or touch.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game" aria-label="Football pitch"></canvas>
+
+<div id="hud" class="hidden" dir="ltr">
+  <div id="scoreboard">
+    <span class="team blue">BLU</span><span id="scoreA">0</span>
+    <span class="dash">-</span>
+    <span id="scoreB">0</span><span class="team red">RED</span>
+    <span id="clock">00:00</span>
+  </div>
+  <div id="topRight">
+    <span id="fps"></span>
+    <button id="camBtn" title="Camera (C)">🎥</button>
+    <button id="muteBtn" title="Sound">🔊</button>
+    <button id="pauseBtn" title="Pause (Esc)">⏸</button>
+  </div>
+  <canvas id="radar" width="216" height="138"></canvas>
+  <div id="powerWrap"><div id="power"></div></div>
+  <div id="touch">
+    <div id="stick"><div id="knob"></div></div>
+    <div id="tbuttons">
+      <button id="bShoot" class="big">تسديد</button>
+      <button id="bPass">تمرير</button>
+      <button id="bLob">عالية</button>
+      <button id="bTackle">زحلقة</button>
+      <button id="bSwitch">تبديل</button>
+    </div>
+  </div>
+</div>
+
+<div id="banner" dir="auto"></div>
+<div id="letterbox" aria-hidden="true"><div></div><div></div></div>
+<div id="replayBadge">إعادة · REPLAY <small>Space to skip</small></div>
+<div id="loading" class="panel"><h1>⚽ كرة القدم</h1><p id="loadText">تحميل الملعب… Loading stadium</p><div class="bar"><div></div></div></div>
+
+<div id="menu" class="panel hidden">
+  <h1>⚽ كرة القدم</h1>
+  <p class="sub">Football Web · من مشروع Unreal إلى المتصفح</p>
+  <fieldset>
+    <legend>الصعوبة</legend>
+    <label><input type="radio" name="difficulty" value="Easy"> سهل</label>
+    <label><input type="radio" name="difficulty" value="Normal" checked> عادي</label>
+    <label><input type="radio" name="difficulty" value="Hard"> صعب</label>
+  </fieldset>
+  <fieldset>
+    <legend>اللاعبين</legend>
+    <label><input type="radio" name="size" value="3"> 3 ضد 3</label>
+    <label><input type="radio" name="size" value="4" checked> 4 ضد 4</label>
+    <label><input type="radio" name="size" value="5"> 5 ضد 5</label>
+  </fieldset>
+  <fieldset>
+    <legend>مدة المباراة</legend>
+    <label><input type="radio" name="length" value="120"> 2 د</label>
+    <label><input type="radio" name="length" value="180" checked> 3 د</label>
+    <label><input type="radio" name="length" value="300"> 5 د</label>
+  </fieldset>
+  <button id="startBtn" class="primary">ابدأ المباراة ▶</button>
+  <div class="help" dir="ltr">
+    <b>Move</b> WASD / Arrows · <b>Sprint</b> Shift · <b>Shoot</b> Space or J (hold for power) ·
+    <b>Pass</b> K / right click · <b>Lob</b> L · <b>Slide</b> I · <b>Switch</b> Q · <b>Camera</b> C · <b>Pause</b> Esc<br>
+    Gamepad: A pass · B shoot · Y lob · X slide · LB switch · RT sprint
+  </div>
+</div>
+
+<div id="pause" class="panel hidden">
+  <h2>إيقاف مؤقت</h2>
+  <button id="resumeBtn" class="primary">متابعة</button>
+</div>
+
+<div id="end" class="panel hidden">
+  <h2 id="endTitle"></h2>
+  <p id="endScore" class="big"></p>
+  <p id="endStats"></p>
+  <button id="againBtn" class="primary">مباراة جديدة</button>
+  <button id="menuBtn">القائمة</button>
+</div>
+
+<script type="module" src="dist/game.js"></script>
+</body>
+</html>
