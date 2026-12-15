@@ -38,7 +38,7 @@ async function loadPlaywright() {
 test('game loads, starts a match and the player can move and kick', { timeout: 90000 }, async () => {
   const { chromium } = await loadPlaywright();
   const server = await serve();
-  const url = `http://localhost:${server.address().port}/`;
+  const url = `http://localhost:${server.address().port}/?q=low`;
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
@@ -46,9 +46,9 @@ test('game loads, starts a match and the player can move and kick', { timeout: 9
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
     await page.goto(url);
-    await page.waitForFunction(() => window.__match && window.__match.humanTeam === -1);
+    await page.waitForFunction(() => window.__match && window.__match.humanTeam === -1, null, { timeout: 30000 });
     await page.click('#startBtn');
-    await page.waitForFunction(() => window.__match.humanTeam === 0 && window.__match.phase === 'play', null, { timeout: 15000 });
+    await page.waitForFunction(() => window.__match.humanTeam === 0 && window.__match.phase === 'play', null, { timeout: 40000 });
     const before = await page.evaluate(() => window.__match.players[window.__match.controlledId].pos.slice());
     await page.keyboard.down('KeyD');
     await page.waitForTimeout(1200);

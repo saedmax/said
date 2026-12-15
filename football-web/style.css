@@ -109,3 +109,22 @@ fieldset input { display: none; }
 }
 #tbuttons button.big { grid-row: span 2; height: 142px; border-radius: 33px; background: rgba(210, 58, 47, 0.75); }
 #tbuttons button.down { filter: brightness(1.6); }
+
+#banner.big { font-size: clamp(44px, 10vw, 120px); letter-spacing: 2px;
+  background: linear-gradient(180deg, #fff 30%, #ffd21f); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 6px 18px rgba(0,0,0,0.8)); }
+#letterbox { position: fixed; inset: 0; pointer-events: none; }
+#letterbox div { position: absolute; left: 0; right: 0; height: 0; background: #000; transition: height 0.4s; }
+#letterbox div:first-child { top: 0; }
+#letterbox div:last-child { bottom: 0; }
+.replaying #letterbox div { height: 9vh; }
+#replayBadge { position: fixed; top: calc(9vh + 14px); right: 18px; padding: 6px 14px; border-radius: 6px;
+  background: #d8282b; font-weight: 900; letter-spacing: 1px; display: none; }
+#replayBadge small { font-weight: 500; opacity: 0.8; margin-left: 8px; }
+.replaying #replayBadge { display: block; animation: blink 1s steps(2) infinite; }
+.replaying #hud { opacity: 0; }
+@keyframes blink { 50% { opacity: 0.55; } }
+#loading .bar { height: 6px; background: rgba(255,255,255,0.12); border-radius: 3px; overflow: hidden; margin-top: 12px; }
+#loading .bar div { height: 100%; width: 40%; background: #2fbf4a; animation: load 1.2s ease-in-out infinite; }
+@keyframes load { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+#hud { transition: opacity 0.3s; }

@@ -3,7 +3,7 @@
 
 import * as AI from './ai.js';
 import { createBall, resetBall, stepBall, kickBall, collidePlayer, goalSide } from './ball.js';
-import { BALL, MATCH, PITCH, PLAYER } from './consts.js';
+import { BALL, GOAL, MATCH, PITCH, PLAYER } from './consts.js';
 
 const { add, sub, scale, dot, length, dist, clamp, safeNormal } = AI;
 const AI_TICK = 0.1;
@@ -130,6 +130,7 @@ export function setupKickoff(m, team) {
     p.vel = [0, 0];
     p.facing = ad > 0 ? 0 : Math.PI;
     p.mem = AI.newMemory();
+    p.celebrate = false;
     p.stunUntil = -9;
     p.tackleUntil = -9;
     p.diveUntil = -9;
@@ -501,6 +502,7 @@ function movePlayers(m, dt) {
     }
     p.pos = add(p.pos, scale(p.vel, dt));
     p.pos = [clamp(p.pos[0], -PITCH.boardX + 0.4, PITCH.boardX - 0.4), clamp(p.pos[1], -PITCH.boardY + 0.4, PITCH.boardY - 0.4)];
+    p.pos = keepOutOfGoals(p.pos);
     const s = length(p.vel);
     if (m.time >= p.diveUntil && m.time >= p.tackleUntil) {
       let want = p.facing;
@@ -527,6 +529,22 @@ function movePlayers(m, dt) {
       }
     }
   }
+}
+
+// players may stand in the goal mouth but not walk through the side or back nets
+function keepOutOfGoals(pos) {
+  const r = PLAYER.radius;
+  const ax = Math.abs(pos[0]);
+  const ay = Math.abs(pos[1]);
+  const netY = GOAL.halfW + GOAL.postR;
+  if (ax < PITCH.halfX - r || ax > PITCH.halfX + GOAL.depth + r || ay > netY + r) return pos;
+  const sx = Math.sign(pos[0]);
+  const insideMouth = ay < netY - r;
+  if (insideMouth) return [sx * Math.min(ax, PITCH.halfX + GOAL.depth - r), pos[1]];
+  // outside the side net: push sideways or back onto the pitch, whichever is shorter
+  const outY = netY + r - ay;
+  const outX = ax - (PITCH.halfX - r);
+  return outY < outX ? [pos[0], Math.sign(pos[1]) * (netY + r)] : [sx * (PITCH.halfX - r), pos[1]];
 }
 
 function collideBallPlayers(m) {
@@ -559,10 +577,14 @@ export function stepMatch(m, dt, input = emptyInput()) {
   }
   if (m.phase === 'goal') {
     for (const ev of stepBall(m.ball, dt)) emit(m, ev.type, ev);
+    celebrate(m);
     movePlayers(m, dt);
     if (m.time >= m.phaseUntil) {
       if (m.clock >= m.lengthSec) endMatch(m);
-      else setupKickoff(m, 1 - m.lastScorer);
+      else {
+        setupKickoff(m, 1 - m.lastScorer);
+        if (m.humanTeam >= 0) setControlled(m, m.players.find((p) => p.team === m.humanTeam && p.role === AI.ATTACKER).id);
+      }
     }
     return m.events;
   }
@@ -580,6 +602,8 @@ export function stepMatch(m, dt, input = emptyInput()) {
     const team = side > 0 ? 0 : 1;
     m.score[team] += 1;
     m.lastScorer = team;
+    m.goalScorer = m.ball.lastTeam === team ? m.ball.lastTouch : -1;
+    m.goalTime = m.time;
     m.phase = 'goal';
     m.phaseUntil = m.time + MATCH.goalPause;
     m.ball.v = [m.ball.v[0] * 0.3, m.ball.v[1] * 0.3, m.ball.v[2] * 0.3];
@@ -588,6 +612,23 @@ export function stepMatch(m, dt, input = emptyInput()) {
   }
   if (m.clock >= m.lengthSec) endMatch(m);
   return m.events;
+}
+
+function celebrate(m) {
+  const team = m.lastScorer;
+  const ad = AI.attackDir(team);
+  const scorer = m.players.find((p) => p.id === m.goalScorer) ?? m.players.find((p) => p.team === team && p.role === AI.ATTACKER);
+  const corner = [ad * (PITCH.halfX - 1.5), (scorer.pos[1] >= 0 ? 1 : -1) * (PITCH.halfY - 1.5)];
+  for (const p of m.players) {
+    p.isAI = true;
+    if (p.team === team && p.role !== AI.KEEPER) {
+      const target = p.id === scorer.id ? corner : add(corner, scale(safeNormal(sub(p.pos, corner)), 1.6));
+      p.out = { target, speed: p.id === scorer.id ? PLAYER.runSpeed : PLAYER.runSpeed * 0.95, state: AI.HOLD, kick: AI.KICK_NONE };
+      p.celebrate = dist(p.pos, corner) < 4 || m.time - m.goalTime > 1.6;
+    } else {
+      p.out = { target: p.pos, speed: 0, state: AI.HOLD, kick: AI.KICK_NONE };
+    }
+  }
 }
 
 function endMatch(m) {

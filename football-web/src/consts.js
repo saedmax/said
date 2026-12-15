@@ -73,6 +73,6 @@ export const PLAYER = Object.freeze({
 
 export const MATCH = Object.freeze({
   lengthSec: 180,
-  goalPause: 3.0,
+  goalPause: 4.5,
   kickoffPause: 1.2,
 });
