@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src https://api.anthropic.com; object-src 'none'; base-uri 'self'; form-action 'none'" />
+<title>Handwriting Replay — guess writing from pen motion</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="app">
+    <header class="bar">
+      <h1><span class="pulse" aria-hidden="true">∿</span> Handwriting replay</h1>
+      <div class="meta"><span id="sourceName">NO SOURCE</span> / <span id="fps">0</span> FPS</div>
+    </header>
+
+    <section class="panels">
+      <div class="panel camera">
+        <span class="badge"><span class="dot"></span>Pen cap</span>
+        <video id="video" playsinline muted></video>
+        <canvas id="overlay" aria-label="Camera view. Click the pen to pick its color."></canvas>
+        <p class="hint" id="camHint">Start camera, then tap the pen cap to lock its color.</p>
+      </div>
+      <div class="panel trace">
+        <div class="panel-head"><strong>Motion trace</strong><span>LAST 2 SECONDS</span></div>
+        <canvas id="traceCanvas"></canvas>
+        <div class="legend"><span><i class="line"></i>Recent movement</span><span><i class="ring"></i>Current point</span></div>
+      </div>
+    </section>
+
+    <section class="writing">
+      <div class="writing-label"><strong>Estimated writing</strong><span>Projected tip path</span></div>
+      <canvas id="writingCanvas"></canvas>
+    </section>
+
+    <section class="timeline">
+      <button type="button" id="playBtn" class="icon" aria-label="Replay">▶</button>
+      <span id="tNow">00:00.00</span>
+      <input type="range" id="scrub" min="0" max="0" step="0.01" value="0" aria-label="Timeline" />
+      <span id="tEnd">00:00.00</span>
+    </section>
+
+    <section class="guess" aria-live="polite">
+      <div class="guess-label">Claude's guess</div>
+      <div id="guessText" class="guess-text">—</div>
+      <div id="guessAlt" class="guess-alt"></div>
+    </section>
+
+    <section class="controls">
+      <div class="row">
+        <button type="button" id="camBtn">📷 Camera</button>
+        <label class="file-btn">🎞 Video file<input type="file" id="fileInput" accept="video/*" hidden /></label>
+        <button type="button" id="demoBtn">🖱 Mouse demo</button>
+      </div>
+      <div class="row">
+        <button type="button" id="recBtn" class="primary">● Record</button>
+        <button type="button" id="clearBtn">Clear</button>
+        <button type="button" id="guessBtn" class="accent">✨ Guess text</button>
+      </div>
+      <div class="row small">
+        <label><input type="checkbox" id="flipX" checked /> Flip X</label>
+        <label><input type="checkbox" id="flipY" /> Flip Y</label>
+        <label>Hue tolerance <input type="range" id="tol" min="5" max="60" value="22" /></label>
+        <label>Smoothing <input type="range" id="smoothing" min="1" max="10" value="5" /></label>
+        <span class="swatch" id="swatch" title="Tracked color"></span>
+      </div>
+      <div class="row small">
+        <label class="key">Anthropic API key <input type="password" id="apiKey" autocomplete="off" placeholder="sk-ant-..." /></label>
+        <label><input type="checkbox" id="rememberKey" /> Remember on this device</label>
+      </div>
+      <p class="status" id="status" role="status"></p>
+    </section>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

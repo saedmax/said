@@ -56,3 +56,24 @@ Rule packs live in `.claude/rules/ecc/`:
 - `web/` — frontend style, design, performance rules
 
 Remove the `enabledPlugins` entry to disable ECC.
+
+## Handwriting Replay (`handwriting/`)
+
+Tracks a colored pen cap with the camera, draws its motion trace, and
+asks Claude to guess what was written.
+
+1. Serve the repo (`python3 -m http.server 8000`), open
+   http://localhost:8000/handwriting/ (camera needs `localhost` or HTTPS).
+2. Pick a source: **Camera**, **Video file**, or **Mouse demo**.
+3. Tap the pen cap in the left panel to lock its color.
+4. **Record**, write, **Stop**. Scrub or ▶ to replay.
+5. Paste an Anthropic API key, press **Guess text**.
+
+Tips: use a pen with a bright, saturated cap; good light; plain
+background. Toggle **Flip X/Y** if the path looks mirrored. The API key
+is sent straight from the browser to `api.anthropic.com` — use a
+personal key on your own device only.
+
+- `handwriting/tracker.js` — color tracking and path math (pure)
+- `handwriting/guess.js` — Claude request + response parsing
+- `handwriting/app.js` — UI, camera, recording, replay
