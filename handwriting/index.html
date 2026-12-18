@@ -2,9 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src https://api.anthropic.com; object-src 'none'; base-uri 'self'; form-action 'none'" />
-<title>Handwriting Replay — guess writing from pen motion</title>
+<title>Handwriting replay</title>
+<meta name="claude:search" content="A tool that tracks a pen cap in a video and redraws the handwriting from its motion, then asks Claude to guess the written words. Record or pick a video, tap the pen cap to lock its color, record, replay the trace on a timeline, and get a guess. Dark panels with a camera view, a fading motion trace and a handwriting strip, like an air-writing or pen-tracking OCR demo." />
 <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -49,6 +50,7 @@
     <section class="controls">
       <div class="row">
         <button type="button" id="camBtn">📷 Camera</button>
+        <label class="file-btn">🎥 Film video<input type="file" id="recordInput" accept="video/*" capture="user" hidden /></label>
         <label class="file-btn">🎞 Video file<input type="file" id="fileInput" accept="video/*" hidden /></label>
         <button type="button" id="demoBtn">🖱 Mouse demo</button>
       </div>
@@ -64,7 +66,7 @@
         <label>Smoothing <input type="range" id="smoothing" min="1" max="10" value="5" /></label>
         <span class="swatch" id="swatch" title="Tracked color"></span>
       </div>
-      <div class="row small">
+      <div class="row small" id="keyRow">
         <label class="key">Anthropic API key <input type="password" id="apiKey" autocomplete="off" placeholder="sk-ant-..." /></label>
         <label><input type="checkbox" id="rememberKey" /> Remember on this device</label>
       </div>

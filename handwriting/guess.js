@@ -26,6 +26,28 @@ export function parseGuess(text) {
   }
 }
 
+/** Resolve Claude's in-page `sample` capability when hosted as a claude.ai artifact; else null. */
+export async function getSampler() {
+  try {
+    const sample = await window.claude?.use?.("sample");
+    if (!sample) return null;
+    const limits = await sample.limits?.();
+    return limits && limits.images === false ? null : sample;
+  } catch {
+    return null;
+  }
+}
+
+/** Ask Claude through the artifact `sample` capability (no API key needed). */
+export async function guessWithSampler(sample, pngBlob) {
+  try {
+    const { text } = await sample(PROMPT, { images: [pngBlob], modelTier: "complex" });
+    return parseGuess(text);
+  } catch (err) {
+    throw new Error(err?.code === "rate_limited" ? "Rate limited, try again later" : err?.message || "Request failed");
+  }
+}
+
 export async function guessWriting(apiKey, pngBase64) {
   const res = await fetch(API_URL, {
     method: "POST",

@@ -1,5 +1,5 @@
 import { rgbToHsv, findMarker, smooth, toStrokes, pointsUntil, bounds, fitPoints } from "./tracker.js";
-import { guessWriting } from "./guess.js";
+import { guessWriting, getSampler, guessWithSampler } from "./guess.js";
 
 const PROC_W = 160;
 const PROC_H = 120;
@@ -11,7 +11,7 @@ const $ = (id) => document.getElementById(id);
 const el = {
   video: $("video"), overlay: $("overlay"), trace: $("traceCanvas"), writing: $("writingCanvas"),
   scrub: $("scrub"), tNow: $("tNow"), tEnd: $("tEnd"), playBtn: $("playBtn"),
-  camBtn: $("camBtn"), fileInput: $("fileInput"), demoBtn: $("demoBtn"),
+  camBtn: $("camBtn"), fileInput: $("fileInput"), recordInput: $("recordInput"), keyRow: $("keyRow"), demoBtn: $("demoBtn"),
   recBtn: $("recBtn"), clearBtn: $("clearBtn"), guessBtn: $("guessBtn"),
   flipX: $("flipX"), flipY: $("flipY"), tol: $("tol"), smoothing: $("smoothing"), swatch: $("swatch"),
   apiKey: $("apiKey"), rememberKey: $("rememberKey"), status: $("status"),
@@ -394,7 +394,9 @@ function togglePlay() {
 }
 
 // ---------- guessing ----------
-function renderForModel() {
+let sampler = null;
+
+function renderCanvasForModel() {
   const c = document.createElement("canvas");
   c.width = 1200;
   c.height = 320;
@@ -406,12 +408,19 @@ function renderForModel() {
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   strokePath(ctx, fitted, "#000");
-  return c.toDataURL("image/png").split(",")[1];
+  return c;
+}
+
+const renderForModel = () => renderCanvasForModel().toDataURL("image/png").split(",")[1];
+const renderBlobForModel = () => new Promise((resolve) => renderCanvasForModel().toBlob(resolve, "image/png"));
+
+function askClaude() {
+  if (sampler) return renderBlobForModel().then((blob) => guessWithSampler(sampler, blob));
+  return guessWriting(el.apiKey.value.trim(), renderForModel());
 }
 
 async function runGuess() {
-  const key = el.apiKey.value.trim();
-  if (!key) {
+  if (!sampler && !el.apiKey.value.trim()) {
     setStatus("Enter an Anthropic API key first.", true);
     return;
   }
@@ -423,7 +432,7 @@ async function runGuess() {
   el.guessText.textContent = "…";
   setStatus("Asking Claude…");
   try {
-    const result = await guessWriting(key, renderForModel());
+    const result = await askClaude();
     el.guessText.textContent = result.guess || "(no guess)";
     const conf = result.confidence == null ? "" : ` · confidence ${Math.round(result.confidence * 100)}%`;
     el.guessAlt.textContent = result.alternatives.length ? `Also: ${result.alternatives.join(" / ")}${conf}` : conf;
@@ -439,6 +448,7 @@ async function runGuess() {
 // ---------- wiring ----------
 el.camBtn.addEventListener("click", startCamera);
 el.fileInput.addEventListener("change", (e) => loadFile(e.target.files?.[0]));
+el.recordInput.addEventListener("change", (e) => loadFile(e.target.files?.[0]));
 el.demoBtn.addEventListener("click", startDemo);
 el.recBtn.addEventListener("click", toggleRecord);
 el.clearBtn.addEventListener("click", clearAll);
@@ -460,6 +470,13 @@ const saveKey = () => {
 };
 el.apiKey.addEventListener("change", saveKey);
 el.rememberKey.addEventListener("change", saveKey);
+
+getSampler().then((s) => {
+  if (!s) return;
+  sampler = s;
+  el.keyRow.hidden = true;
+  el.camBtn.hidden = true; // artifact frames refuse getUserMedia; "Film video" uses the phone camera app
+});
 
 setTimeline(0);
 requestAnimationFrame(loop);
